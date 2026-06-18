@@ -14,6 +14,7 @@ Last updated: 2026-06-18
 - [Evidence](cue-virtual-tracks/evidence.md) - GitHub and repo evidence inventory. Status: current.
 - [Architecture](cue-virtual-tracks/architecture.md) - target architecture and invariants for WI-010. Status: current.
 - [API plan](cue-virtual-tracks/api-plan.md) - canonical repo API additions, removals, and modifications for WI-010. Status: current.
-- [Workitems](cue-virtual-tracks/workitems.md) - canonical implementation breakdown and task status; WI-010 ready. Status: current.
+- [Workitems](cue-virtual-tracks/workitems.md) - canonical implementation breakdown and task status. Status: current.
 - [Open decisions](cue-virtual-tracks/open-decisions.md) - accepted blocking decisions plus remaining later decisions. Status: current.
-- [Verification](cue-virtual-tracks/verification.md) - required tests and validation commands by workitem. Status: draft.
+- [Verification](cue-virtual-tracks/verification.md) - required tests and validation commands by workitem. Status: current.
+- [Operator guide](cue-virtual-tracks/operator-guide.md) - user-visible CUE behavior, limits, troubleshooting, and release-note draft. Status: current.

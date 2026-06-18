@@ -2,10 +2,10 @@
 
 - Proposal Name: cue-virtual-tracks
 - Start Date: 2026-06-18
-- Status: Accepted for WI-010 implementation
+- Status: Current in-tree implementation complete; plugin provider capability deferred
 - Owners: agent-maintained plan; implementation owner TBD
 - Reviewers: Navidrome maintainers, scanner/storage maintainers, streaming/transcoding maintainers, plugin-system maintainers
-- Related Work: [evidence](evidence.md), [architecture](architecture.md), [API plan](api-plan.md), [workitems](workitems.md), [open decisions](open-decisions.md), [verification](verification.md)
+- Related Work: [evidence](evidence.md), [architecture](architecture.md), [API plan](api-plan.md), [workitems](workitems.md), [open decisions](open-decisions.md), [verification](verification.md), [operator guide](operator-guide.md)
 
 ## Summary
 

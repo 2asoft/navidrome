@@ -235,6 +235,9 @@ func (mf MediaFile) IsVirtualSegment() bool {
 	return mf.MediaKind == MediaKindVirtualSegment
 }
 
+// AbsolutePath returns the library-local filesystem path for display, metadata-adjacent
+// helpers, and legacy path export. Content-serving code must use core/media.MediaLocator
+// so virtual media segments resolve to their source file plus segment bounds.
 func (mf MediaFile) AbsolutePath() string {
 	return filepath.Join(mf.LibraryPath, mf.Path)
 }

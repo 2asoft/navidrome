@@ -454,3 +454,49 @@ Pages touched:
 Unresolved:
 
 - WI-110 cleanup is next.
+
+## [2026-06-18] implementation | complete WI-110 cleanup
+
+Changed:
+
+- Documented `MediaFile.AbsolutePath()` as a non-content helper; content-serving must use `MediaLocator`.
+- Verified `stream.Request.Offset` and `ffmpeg.TranscodeOptions.Offset` are gone.
+- Marked WI-120 ready to implement.
+
+Sources:
+
+- Implementation files for WI-110.
+- Verification: `go test -tags netgo,sqlite_fts5 ./...` passed.
+
+Pages touched:
+
+- [workitems](cue-virtual-tracks/workitems.md)
+
+Unresolved:
+
+- WI-120 operator docs/release notes remain.
+
+## [2026-06-18] implementation | complete WI-120 operator docs
+
+Changed:
+
+- Added CUE virtual tracks operator guide and release-note draft.
+- Updated CUE overview and wiki index to current implementation status.
+- Marked WI-120 done.
+
+Sources:
+
+- Documentation files for WI-120.
+- Verification: docs grep/index check plus prior full suite.
+
+Pages touched:
+
+- [operator guide](cue-virtual-tracks/operator-guide.md)
+- [overview](cue-virtual-tracks/overview.md)
+- [workitems](cue-virtual-tracks/workitems.md)
+- [wiki index](index.md)
+
+Unresolved:
+
+- WI-070 plugin capability remains deferred.
+- OD-005 Subsonic real path and OD-006 M3U export paths remain open product decisions.

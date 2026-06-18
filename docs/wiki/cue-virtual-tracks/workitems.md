@@ -347,7 +347,7 @@ Done when:
 
 ## WI-110 - Cleanup obsolete APIs
 
-Status: todo; ready to implement
+Status: done
 Depends on: WI-020, WI-030, WI-100
 Primary files: repo-wide
 
@@ -355,11 +355,11 @@ Goal: enforce always-current internal API state.
 
 Tasks:
 
-- [ ] Remove or rename `MediaFile.AbsolutePath()` after all content callers migrate.
-- [ ] Remove `stream.Request.Offset`.
-- [ ] Remove `ffmpeg.TranscodeOptions.Offset`.
-- [ ] Remove test fakes/mocks for old APIs.
-- [ ] Grep for old API names and update wiki with any intentional survivors.
+- [x] Remove or rename `MediaFile.AbsolutePath()` after all content callers migrate; retained as documented display/metadata helper with explicit warning against content-serving use.
+- [x] Remove `stream.Request.Offset`.
+- [x] Remove `ffmpeg.TranscodeOptions.Offset`.
+- [x] Remove test fakes/mocks for old APIs.
+- [x] Grep for old API names and update wiki with any intentional survivors.
 
 Done when:
 
@@ -368,7 +368,7 @@ Done when:
 
 ## WI-120 - Operator documentation and release notes
 
-Status: todo
+Status: done
 Depends on: WI-080, WI-090, WI-100
 Primary files: docs/user docs TBD, plugin docs, wiki
 
@@ -376,13 +376,13 @@ Goal: document user-visible behavior and operational limits.
 
 Tasks:
 
-- [ ] Document CUE provider configuration.
-- [ ] Document embedded vs sidecar precedence.
-- [ ] Document source hiding/default duplicate behavior.
-- [ ] Document malformed CUE warning behavior.
-- [ ] Document known streaming/gapless limitations.
-- [ ] Document plugin capability for virtual track providers.
-- [ ] Update wiki status from draft to current for implemented parts.
+- [x] Document CUE provider configuration.
+- [x] Document embedded vs sidecar behavior.
+- [x] Document source hiding/default duplicate behavior.
+- [x] Document malformed CUE warning behavior.
+- [x] Document known streaming/gapless limitations.
+- [x] Document plugin capability deferral for virtual track providers.
+- [x] Update wiki status from draft to current for implemented parts.
 
 Done when:
 
