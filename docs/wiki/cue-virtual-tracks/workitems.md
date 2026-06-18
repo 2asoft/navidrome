@@ -1,0 +1,389 @@
+# Workitems: CUE virtual tracks
+
+Status: draft
+Last updated: 2026-06-18
+
+Canonical API details: [API plan](api-plan.md). Canonical architecture: [architecture](architecture.md). Verification: [verification](verification.md).
+
+Status vocabulary:
+
+- `todo`: not started.
+- `blocked`: waiting on decision/dependency.
+- `in_progress`: active.
+- `done`: implemented and verified.
+- `obsolete`: superseded by newer plan.
+
+## Plan commandment
+
+This page is executable state. Before changing sequence, API shape, or risk posture based on new findings, update this page and any affected wiki pages first.
+
+## WI-000 - Wiki/RFC maintenance
+
+Status: in_progress
+Depends on: none
+Primary files: `plan.md`, `docs/wiki/**`
+
+Goal: keep plan current, deduplicated, and source-grounded.
+
+Tasks:
+
+- [x] Create wiki rules and commandment.
+- [x] Split top-level plan into focused wiki pages.
+- [x] Make `plan.md` a pointer, not duplicate canonical content.
+- [ ] Before each implementation phase, update affected workitems and API plan with new evidence.
+- [ ] Add log entries for material page changes.
+- [ ] Keep [open decisions](open-decisions.md) current.
+
+Done when:
+
+- Wiki index links all active pages.
+- Maintenance log records structure changes.
+- No known stale plan item is left unmarked.
+
+## WI-001 - RFC/ADR acceptance gate
+
+Status: todo
+Depends on: WI-000
+Primary files: `docs/wiki/cue-virtual-tracks/overview.md`, optional ADR under project convention
+
+Goal: secure decision on core architecture before code changes.
+
+Tasks:
+
+- [ ] Decide whether to write formal ADR under existing project ADR location or keep RFC in wiki.
+- [ ] Resolve [OD-001](open-decisions.md#od-001-segment-storage-shape), [OD-002](open-decisions.md#od-002-locator-package-and-naming), [OD-003](open-decisions.md#od-003-hide-source-track-default), and [OD-004](open-decisions.md#od-004-pregap-policy).
+- [ ] Confirm internal API compatibility policy: no compatibility shims for superseded Go APIs.
+- [ ] Confirm external protocol behavior decisions that block implementation.
+- [ ] Update [architecture](architecture.md) and [API plan](api-plan.md) with accepted decisions.
+
+Done when:
+
+- Architecture status is `current` or accepted.
+- Workitems blocked only by implementation dependencies, not design ambiguity.
+
+## WI-010 - Data model and migrations
+
+Status: todo
+Depends on: WI-001
+Primary files: `model/mediafile.go`, new `model/media_segment*.go`, `model/datastore.go`, `db/migrations/*`, `persistence/*`
+
+Goal: persist physical vs virtual track rows, segment metadata, and provider dependencies.
+
+API changes:
+
+- Add `model.MediaKind` and `MediaFile.MediaKind`.
+- Add `model.MediaSegment` and `model.MediaSegmentDependency`.
+- Add `MediaSegmentRepository` and `MediaSegmentDependencyRepository`.
+- Add repositories to `model.DataStore`.
+- Replace ambiguous `MediaFileRepository.Put` behavior for virtual rows with explicit physical/virtual upserts.
+
+Tasks:
+
+- [ ] Add model types and validation methods.
+- [ ] Add migration for `media_file.media_kind`.
+- [ ] Add `media_segment` table and indexes.
+- [ ] Add `media_segment_dependency` table and indexes.
+- [ ] Implement persistence repositories.
+- [ ] Update `persistence.NewDataStore`/factory wiring.
+- [ ] Update existing tests/fakes to include new datastore methods.
+- [ ] Add migration tests or equivalent schema verification.
+- [ ] Update scanner persistence to set `MediaKindPhysical` for existing physical imports.
+- [ ] Remove internal assumptions that `media_file.path` uniquely identifies all track rows.
+
+Done when:
+
+- Existing physical import tests pass.
+- New repository tests cover physical and virtual identity.
+- `media_file` rows can represent virtual segments without sharing physical path identity.
+
+## WI-020 - Stream source locator
+
+Status: todo
+Depends on: WI-010
+Primary files: new locator package, `core/stream/*`, `core/archiver.go`, `core/playback/mpv/track.go`, `server/nativeapi/inspect.go`
+
+Goal: centralize playable content resolution.
+
+API changes:
+
+- Add `MediaLocator` and `StreamSource` per [API plan](api-plan.md#stream-locator-api).
+- Remove direct content-serving dependence on `MediaFile.AbsolutePath()`.
+- Modify `stream.NewMediaStreamer` constructor to receive/use locator.
+
+Tasks:
+
+- [ ] Implement locator for physical rows.
+- [ ] Implement locator for virtual segment rows.
+- [ ] Add locator tests for path resolution, segment validation, missing source, and direct-play policy.
+- [ ] Change `core/stream/media_streamer.go` raw and transcode paths to use `StreamSource`.
+- [ ] Change `core/stream/decider.go` probe path to use locator/source details.
+- [ ] Change `core/archiver.go` raw archive path to use streamer/locator instead of `os.Open(mf.AbsolutePath())`.
+- [ ] Change `core/playback/mpv/track.go` to use locator or a jukebox-specific stream/source command path.
+- [ ] Change `server/nativeapi/inspect.go` to decide whether inspect applies to source file or virtual track.
+- [ ] Review `MediaFile.AbsolutePath()` remaining callers; delete or rename if no valid display-only usage remains.
+
+Done when:
+
+- No content-serving path opens `mf.AbsolutePath()` directly.
+- Physical streaming behavior remains verified.
+- Virtual source resolution has unit tests.
+
+## WI-030 - FFmpeg segment slicing
+
+Status: todo
+Depends on: WI-020
+Primary files: `core/ffmpeg/ffmpeg.go`, `core/ffmpeg/ffmpeg_test.go`, test fakes
+
+Goal: support bounded media intervals with explicit start and end.
+
+API changes:
+
+- Replace `ffmpeg.TranscodeOptions.Offset int` with `Start time.Duration` and `End *time.Duration`.
+- Replace internal `stream.Request.Offset` with `Seek time.Duration`.
+
+Tasks:
+
+- [ ] Update `TranscodeOptions` and all callers.
+- [ ] Update dynamic ffmpeg arg builder for `Start` and `End`.
+- [ ] Update template command handling or define that segment slicing only uses dynamic commands.
+- [ ] Clamp request seek: `effectiveStart = segment.Start + req.Seek`; error when `effectiveStart >= segment.End`.
+- [ ] Update cache key to include source version, segment start/end, and seek.
+- [ ] Add tests for physical transcode with seek.
+- [ ] Add tests for virtual segment transcode with start/end.
+- [ ] Add tests for invalid seek past end.
+- [ ] Add tests for no output/ffmpeg failure surfacing.
+
+Done when:
+
+- Segment transcode commands use explicit start/end.
+- No internal caller uses old `Offset` API.
+
+## WI-040 - API boundary seek conversion
+
+Status: todo
+Depends on: WI-030
+Primary files: `server/subsonic/stream.go`, `server/subsonic/transcode.go`, `core/stream/legacy_client.go`, tests
+
+Goal: keep external seek semantics while using duration-based internal APIs.
+
+API changes:
+
+- Subsonic `timeOffset` remains boundary input.
+- Internal stream request uses `Seek time.Duration`.
+
+Tasks:
+
+- [ ] Convert Subsonic `timeOffset` seconds to `time.Duration` at handler boundary.
+- [ ] Update OpenSubsonic transcode token request/resolve logic to store duration or seconds consistently.
+- [ ] Update public stream token handling if bitrate/format/seek is included.
+- [ ] Update e2e and handler tests to assert converted seek.
+- [ ] Remove old `Offset` fields from test fakes.
+
+Done when:
+
+- External stream endpoints still accept documented parameters.
+- Internal code no longer exposes `Offset int` for stream seek.
+
+## WI-050 - Scanner dependency substrate
+
+Status: todo
+Depends on: WI-010
+Primary files: `scanner/walk_dir_tree.go`, `scanner/folder_entry.go`, `scanner/phase_1_folders.go`, scanner tests
+
+Goal: let scanner track sidecar/provider dependencies and invoke virtual track providers.
+
+API changes:
+
+- Add provider file classification to folder entries.
+- Add `VirtualTrackProvider` interface and provider manager.
+- Add scanner conversion from provider `VirtualTrack` to `MediaFile` + `MediaSegment`.
+
+Tasks:
+
+- [ ] Add `providerFiles`/dependency fields to `folderEntry`.
+- [ ] Include provider dependency files in folder hash.
+- [ ] Add tests that `.cue` or provider-declared files affect folder hash.
+- [ ] Add provider manager interface with in-memory fake provider tests.
+- [ ] Ensure provider warnings call scanner warning path.
+- [ ] Convert provider tracks to model rows using existing metadata mapping where possible.
+- [ ] Persist virtual tracks, segments, dependencies transactionally.
+- [ ] Mark/delete stale virtual rows for provider outputs no longer emitted.
+- [ ] Ensure physical rows can be hidden/skipped based on provider output once [OD-003](open-decisions.md#od-003-hide-source-track-default) is resolved.
+
+Done when:
+
+- Fake provider can emit two virtual tracks for one audio file.
+- Scan persists searchable media rows and segment rows.
+- Dependency edit triggers rescan.
+
+## WI-060 - Embedded raw tag provider input
+
+Status: todo
+Depends on: WI-050
+Primary files: `model/metadata/metadata.go`, extractors, scanner provider input tests
+
+Goal: make embedded CUE text available to provider without polluting normal user tags.
+
+API changes:
+
+- Add raw tag side-channel to `metadata.Metadata` or scanner provider input.
+- Provider declares `RawTagNames`.
+
+Tasks:
+
+- [ ] Add raw tag preservation for provider-declared tag names before `metadata.clean` filtering.
+- [ ] Ensure raw `cuesheet` text can exceed default normal tag length when safe, or define max and warning.
+- [ ] Add tests using synthetic metadata with `cuesheet` tag.
+- [ ] Ensure raw tags are not stored in `MediaFile.Tags` unless explicitly mapped.
+
+Done when:
+
+- Fake provider receives embedded `cuesheet` raw text.
+- Normal metadata behavior remains unchanged for non-provider scans.
+
+## WI-070 - Plugin virtual-track-provider capability
+
+Status: todo
+Depends on: WI-050, WI-060
+Primary files: `plugins/capabilities/*`, `plugins/*adapter*`, PDK generated files, manifest validation tests
+
+Goal: allow WASM plugins to describe virtual tracks.
+
+API changes:
+
+- Add `VirtualTrackProvider` capability with `Info` and `Discover` exports.
+- Add plugin adapter implementing scanner `VirtualTrackProvider`.
+- Add manifest validation for any new permissions if needed.
+
+Tasks:
+
+- [ ] Add capability source interface and generated schemas/PDKs.
+- [ ] Register capability detection functions.
+- [ ] Implement adapter from scanner request to plugin JSON request.
+- [ ] Validate plugin output paths, durations, provider keys, and dependency declarations.
+- [ ] Add tests for capability detection.
+- [ ] Add tests for invalid plugin output rejected with scanner warning.
+- [ ] Add docs/example plugin skeleton if accepted.
+
+Done when:
+
+- Scanner can call a fake/plugin-backed virtual provider.
+- Invalid plugin cannot escape library-relative paths or crash scan.
+
+## WI-080 - CUE parser/provider
+
+Status: todo
+Depends on: WI-050, WI-060; WI-070 optional if implemented as plugin first
+Primary files: new `scanner/providers/cue/*` or plugin package, tests/fixtures
+
+Goal: implement embedded and sidecar CUE discovery using provider interface.
+
+API changes:
+
+- Add CUE provider options: mode, hide source, pregap policy.
+- Do not add CUE-specific fields to `MediaFile`.
+
+Tasks:
+
+- [ ] Choose parser library or implement parser with fuzz/fixture tests.
+- [ ] Parse CUE global and track metadata: title, performer, songwriter, genre, date, catalog, ISRC, track number, file entries, indexes, pregap/postgap as supported.
+- [ ] Parse embedded CUE from raw tag input.
+- [ ] Parse sidecar `.cue` files from provider file input.
+- [ ] Resolve `FILE` entries relative to cue folder.
+- [ ] Emit stable provider keys.
+- [ ] Emit explicit start/end for every track.
+- [ ] Emit frame75 metadata when available.
+- [ ] Implement missing source file warning.
+- [ ] Implement malformed CUE warning with no panic.
+- [ ] Add fixtures for single-file FLAC, WAV, MP3, multiple `FILE` entries, malformed quotes, invalid catalog, missing file, duplicate track numbers, `INDEX 00` pregap.
+
+Done when:
+
+- CUE provider passes fixture tests and scanner integration tests for embedded/sidecar cases.
+
+## WI-090 - Search, browse, and control-flow integration
+
+Status: todo
+Depends on: WI-050, WI-080
+Primary files: `persistence/*search*`, `server/subsonic/*`, `server/nativeapi/*`, playlist/playqueue/bookmark/scrobble tests
+
+Goal: prove virtual tracks behave like normal tracks outside content resolution.
+
+Tasks:
+
+- [ ] Add search tests for virtual track title/artist/album.
+- [ ] Add smart playlist tests over virtual tracks.
+- [ ] Add album browse tests showing virtual track order/disc/track numbers.
+- [ ] Add playlist add/load tests for virtual media IDs.
+- [ ] Add play queue tests for virtual media IDs.
+- [ ] Add bookmark tests for virtual track IDs and positions relative to virtual track duration.
+- [ ] Add annotation/loved/rating tests for virtual track IDs.
+- [ ] Add scrobble/play tracker tests for virtual track durations and IDs.
+- [ ] Add share tests for virtual track stream URLs.
+
+Done when:
+
+- All major `MediaFile.ID` control flows work for virtual rows without special CUE code.
+
+## WI-100 - Download/archive/jukebox/public stream integration
+
+Status: todo
+Depends on: WI-020, WI-030, WI-080
+Primary files: `core/archiver.go`, `server/subsonic/stream.go`, `server/public/handle_streams.go`, `core/playback/mpv/track.go`
+
+Goal: no content path leaks full source when virtual segment is requested.
+
+Tasks:
+
+- [ ] Ensure Subsonic `/download` for virtual track returns segment audio.
+- [ ] Ensure archive zip includes segment audio with track filename.
+- [ ] Ensure public share stream for virtual track returns segment audio.
+- [ ] Decide and implement jukebox behavior: mpv start/end options or stream through Navidrome local endpoint.
+- [ ] Add tests/fakes proving segment source used.
+
+Done when:
+
+- Virtual track content-serving paths do not return full source audio unless explicitly decided.
+
+## WI-110 - Cleanup obsolete APIs
+
+Status: todo
+Depends on: WI-020, WI-030, WI-100
+Primary files: repo-wide
+
+Goal: enforce always-current internal API state.
+
+Tasks:
+
+- [ ] Remove or rename `MediaFile.AbsolutePath()` after all content callers migrate.
+- [ ] Remove `stream.Request.Offset`.
+- [ ] Remove `ffmpeg.TranscodeOptions.Offset`.
+- [ ] Remove test fakes/mocks for old APIs.
+- [ ] Grep for old API names and update wiki with any intentional survivors.
+
+Done when:
+
+- Repo grep shows no unintended old API usage.
+- API plan reflects final names.
+
+## WI-120 - Operator documentation and release notes
+
+Status: todo
+Depends on: WI-080, WI-090, WI-100
+Primary files: docs/user docs TBD, plugin docs, wiki
+
+Goal: document user-visible behavior and operational limits.
+
+Tasks:
+
+- [ ] Document CUE provider configuration.
+- [ ] Document embedded vs sidecar precedence.
+- [ ] Document source hiding/default duplicate behavior.
+- [ ] Document malformed CUE warning behavior.
+- [ ] Document known streaming/gapless limitations.
+- [ ] Document plugin capability for virtual track providers.
+- [ ] Update wiki status from draft to current for implemented parts.
+
+Done when:
+
+- Users can enable/disable and troubleshoot CUE provider without reading source.

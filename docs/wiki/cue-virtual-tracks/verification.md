@@ -1,0 +1,294 @@
+# Verification plan: CUE virtual tracks
+
+Status: draft
+Last updated: 2026-06-18
+
+This page defines evidence required before declaring workitems complete. Update it when APIs or workitems change.
+
+## Global verification rules
+
+- Do not claim done without fresh test/build evidence.
+- Prefer focused failing tests before behavior changes where expected output is known.
+- After API removals, grep for old API names.
+- For documentation-only changes, verify links/paths and git diff.
+- For scanner/playback behavior, use unit tests plus at least one e2e or integration test path.
+
+## Documentation verification
+
+Applies to WI-000, WI-001, WI-120.
+
+Commands:
+
+```bash
+find docs/wiki -type f -name '*.md' -print | sort
+rg -n '\]\([^)]*\)' docs/wiki plan.md
+```
+
+Required evidence:
+
+- Index links all pages.
+- Log entry exists for material wiki changes.
+- No referenced wiki page is missing.
+- Workitem statuses match current implementation state.
+
+## WI-010 data model verification
+
+Tests to add/run:
+
+- Model validation tests for `MediaSegment.Validate`.
+- Repository tests for:
+  - physical row upsert
+  - virtual row upsert by provider key
+  - duplicate provider key rejection/update
+  - segment fetch by media id
+  - dependency fetch by folder/path
+  - stale provider keys marked/deleted according to OD-007
+- Migration/schema test or lightweight DB creation test.
+
+Likely commands:
+
+```bash
+go test ./model ./persistence ./db/migrations
+```
+
+Acceptance:
+
+- Existing physical media tests pass.
+- Virtual rows do not depend on unique physical source path.
+
+## WI-020 locator verification
+
+Tests to add/run:
+
+- Physical locator returns source file path with no segment.
+- Virtual locator returns source file path with segment start/end.
+- Missing source returns typed error.
+- Invalid segment returns typed error.
+- Direct play policy differs for virtual rows.
+- `core/archiver.go`, `core/playback/mpv/track.go`, and stream paths use locator/fakes in tests.
+
+Search checks:
+
+```bash
+rg -n 'AbsolutePath\(|os\.Open\(.*mf|mf\.AbsolutePath' core server model scanner
+```
+
+Acceptance:
+
+- No content-serving caller opens `mf.AbsolutePath()` directly.
+- Any remaining `AbsolutePath` use is documented display-only or removed.
+
+## WI-030 ffmpeg verification
+
+Tests to add/run:
+
+- Dynamic command for physical seek includes start offset.
+- Dynamic command for virtual segment includes start and end.
+- Request seek is relative to segment start.
+- Seek past segment end returns error before ffmpeg starts.
+- Cache key changes when segment start/end changes.
+- Template-command behavior is explicitly tested or rejected.
+
+Likely commands:
+
+```bash
+go test ./core/ffmpeg ./core/stream
+rg -n 'Offset\s+int|\.Offset|TranscodeOptions\{[^}]*Offset' core server model tests
+```
+
+Acceptance:
+
+- Old internal `Offset` API is gone.
+- Segment commands are deterministic and tested.
+
+## WI-040 API boundary verification
+
+Tests to add/run:
+
+- Subsonic `/stream?timeOffset=30` maps to `Request.Seek == 30s`.
+- Transcode token resolve path preserves seek.
+- Existing OpenSubsonic `transcodeOffset` advertised behavior remains correct at boundary.
+
+Likely commands:
+
+```bash
+go test ./server/subsonic ./server/e2e
+```
+
+Acceptance:
+
+- External parameters parse correctly.
+- Internal offset seconds are not exposed beyond boundary.
+
+## WI-050 scanner substrate verification
+
+Tests to add/run:
+
+- Folder hash changes when provider sidecar changes size or modtime.
+- Fake provider emits two virtual tracks for one source file.
+- Scanner persists two `media_file` rows plus two `media_segment` rows.
+- Provider warnings appear in scanner warning channel/log path.
+- Stale provider outputs are marked/deleted according to OD-007.
+- Physical-only scan remains unchanged.
+
+Likely commands:
+
+```bash
+go test ./scanner ./core/storage/...
+```
+
+Acceptance:
+
+- Dependency edits trigger rescan.
+- Virtual rows participate in album/tag/artist creation.
+
+## WI-060 raw tag verification
+
+Tests to add/run:
+
+- Raw `cuesheet` tag is available to provider.
+- Raw `cuesheet` tag is not stored in normal `MediaFile.Tags` unless explicitly mapped.
+- Oversized raw tag behavior produces warning or accepted result according to implementation limit.
+
+Likely commands:
+
+```bash
+go test ./model/metadata ./scanner
+```
+
+Acceptance:
+
+- Embedded CUE input reaches provider without polluting normal metadata.
+
+## WI-070 plugin capability verification
+
+Tests to add/run:
+
+- Capability detection recognizes virtual track provider exports.
+- Manifest validation covers any new permission requirements.
+- Adapter passes discover request and parses response.
+- Invalid plugin output path outside library is rejected.
+- Invalid segment start/end is rejected.
+- Plugin panic/error becomes scanner warning/error, not process panic.
+
+Likely commands:
+
+```bash
+go test ./plugins/...
+```
+
+Acceptance:
+
+- Fake plugin provider can drive scanner provider interface.
+- Security validation blocks path escape.
+
+## WI-080 CUE provider verification
+
+Fixtures required:
+
+- Embedded CUE in audio tags.
+- Sidecar `.cue` plus single FLAC source.
+- Sidecar `.cue` plus WAV source.
+- MP3 plus CUE.
+- Multiple `FILE` entries.
+- Missing referenced source file.
+- Malformed quote case that previously could panic in PR #2201.
+- Invalid/12/13/14 digit CATALOG cases.
+- `INDEX 00` pregap.
+- Duplicate or out-of-order tracks.
+
+Tests to add/run:
+
+- Parser unit tests for every fixture.
+- Provider unit tests for stable provider keys.
+- Scanner integration tests for embedded and sidecar CUE.
+- Warning tests for malformed/missing inputs.
+
+Likely commands:
+
+```bash
+go test ./scanner/providers/cue ./scanner
+```
+
+Acceptance:
+
+- No malformed fixture panics.
+- Every emitted virtual track has stable provider key and explicit start/end.
+
+## WI-090 search/control verification
+
+Tests to add/run:
+
+- Media search returns virtual track by title/artist/album.
+- FTS and legacy/LIKE search paths behave as expected where configured.
+- Smart playlist criteria can select virtual tracks.
+- Album browsing orders virtual tracks by disc/track.
+- Playlist tracks persist virtual `media_file_id`.
+- Play queue stores virtual IDs.
+- Bookmark positions apply relative to virtual track duration.
+- Annotations/loved/rating attach to virtual IDs.
+- Scrobbles store virtual media ID.
+- Shares load and stream virtual media ID.
+
+Likely commands:
+
+```bash
+go test ./persistence ./server/subsonic ./server/nativeapi ./core/scrobbler ./core/playback
+```
+
+Acceptance:
+
+- No control-flow code needs CUE-specific branching.
+
+## WI-100 content-serving verification
+
+Tests to add/run:
+
+- Subsonic stream virtual track does not include bytes before segment start.
+- Subsonic download virtual track does not return full source file.
+- Archive zip entry for virtual track contains segment audio.
+- Public share stream for virtual track uses segment.
+- Jukebox/mpv starts/stops at segment boundaries or uses approved alternative.
+
+Likely commands:
+
+```bash
+go test ./core/stream ./core/archiver ./server/subsonic ./server/public ./core/playback/...
+```
+
+Acceptance:
+
+- Full source content does not leak through virtual track requests.
+
+## WI-110 cleanup verification
+
+Required grep checks:
+
+```bash
+rg -n 'AbsolutePath\(' model core server scanner plugins
+rg -n 'Offset\s+int|\.Offset|TranscodeOptions\{[^}]*Offset' core server model tests
+rg -n 'SubTrack|CUEFile|CUESheetSupport|TagCUE' model core scanner server persistence plugins
+```
+
+Acceptance:
+
+- Old APIs are removed or intentional survivors are documented in [API plan](api-plan.md).
+- No CUE-specific fields exist on `MediaFile`.
+
+## Final integration verification
+
+Before declaring feature ready:
+
+```bash
+go test ./...
+```
+
+Manual or e2e fixture scenario:
+
+1. Library contains `Album.flac` with embedded CUE.
+2. Library contains `Disc.cue` + `Disc.flac` sidecar pair.
+3. Scan imports virtual tracks.
+4. Search finds a virtual track.
+5. Subsonic stream plays only selected segment.
+6. Playlist stores virtual track and survives rescan after title edit.
+7. Malformed cue logs warning and does not abort scan.
