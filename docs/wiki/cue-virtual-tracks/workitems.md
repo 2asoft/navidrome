@@ -160,7 +160,7 @@ Done when:
 
 ## WI-040 - API boundary seek conversion
 
-Status: todo; ready to implement
+Status: done
 Depends on: WI-030
 Primary files: `server/subsonic/stream.go`, `server/subsonic/transcode.go`, `core/stream/legacy_client.go`, tests
 
@@ -173,11 +173,11 @@ API changes:
 
 Tasks:
 
-- [ ] Convert Subsonic `timeOffset` seconds to `time.Duration` at handler boundary.
-- [ ] Update OpenSubsonic transcode token request/resolve logic to store duration or seconds consistently.
-- [ ] Update public stream token handling if bitrate/format/seek is included.
-- [ ] Update e2e and handler tests to assert converted seek.
-- [ ] Remove old `Offset` fields from test fakes.
+- [x] Convert Subsonic `timeOffset` seconds to `time.Duration` at handler boundary.
+- [x] Update OpenSubsonic transcode token request/resolve logic to store duration or seconds consistently.
+- [x] Update public stream token handling if bitrate/format/seek is included; no separate public offset field exists in current code.
+- [x] Update e2e and handler tests to assert converted seek.
+- [x] Remove old `Offset` fields from test fakes.
 
 Done when:
 
@@ -186,7 +186,7 @@ Done when:
 
 ## WI-050 - Scanner dependency substrate
 
-Status: todo
+Status: todo; ready to implement
 Depends on: WI-010
 Primary files: `scanner/walk_dir_tree.go`, `scanner/folder_entry.go`, `scanner/phase_1_folders.go`, scanner tests
 

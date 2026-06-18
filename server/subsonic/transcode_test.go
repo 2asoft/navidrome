@@ -532,7 +532,7 @@ func (m *mockTranscodeDecision) MakeDecision(_ context.Context, _ *model.MediaFi
 	return &stream.TranscodeDecision{}, nil
 }
 
-func (m *mockTranscodeDecision) ResolveRequest(_ context.Context, _ *model.MediaFile, _ string, _ int, _ int) stream.Request {
+func (m *mockTranscodeDecision) ResolveRequest(_ context.Context, _ *model.MediaFile, _ string, _ int, _ time.Duration) stream.Request {
 	return stream.Request{Format: "raw"}
 }
 
@@ -540,12 +540,12 @@ func (m *mockTranscodeDecision) CreateTranscodeParams(_ *stream.TranscodeDecisio
 	return m.token, m.tokenErr
 }
 
-func (m *mockTranscodeDecision) ResolveRequestFromToken(_ context.Context, _ string, _ *model.MediaFile, offset int) (stream.Request, error) {
+func (m *mockTranscodeDecision) ResolveRequestFromToken(_ context.Context, _ string, _ *model.MediaFile, seek time.Duration) (stream.Request, error) {
 	if m.resolveErr != nil {
 		return stream.Request{}, m.resolveErr
 	}
 	req := m.resolvedReq
-	req.Seek = time.Duration(offset) * time.Second
+	req.Seek = seek
 	return req, nil
 }
 

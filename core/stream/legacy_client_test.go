@@ -228,7 +228,7 @@ var _ = Describe("ResolveRequest", func() {
 		mf := withProbe(&model.MediaFile{ID: "1", Suffix: "flac", Codec: "FLAC", BitRate: 1000, Channels: 2, SampleRate: 44100, BitDepth: new(16)})
 
 		decider := svc.(*deciderService)
-		req := decider.ResolveRequest(ctx, mf, "opus", 128, 30)
+		req := decider.ResolveRequest(ctx, mf, "opus", 128, 30*time.Second)
 
 		Expect(req.Format).To(Equal("opus"))
 		Expect(req.Seek).To(Equal(30 * time.Second))

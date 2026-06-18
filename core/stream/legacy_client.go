@@ -59,9 +59,9 @@ func buildLegacyClientInfo(mf *model.MediaFile, reqFormat string, reqBitRate int
 
 // ResolveRequest uses MakeDecision to resolve legacy Subsonic stream parameters
 // into a fully specified Request.
-func (s *deciderService) ResolveRequest(ctx context.Context, mf *model.MediaFile, reqFormat string, reqBitRate int, offset int) Request {
+func (s *deciderService) ResolveRequest(ctx context.Context, mf *model.MediaFile, reqFormat string, reqBitRate int, seek time.Duration) Request {
 	var req Request
-	req.Seek = time.Duration(offset) * time.Second
+	req.Seek = seek
 
 	if reqFormat == "raw" {
 		req.Format = "raw"
@@ -113,7 +113,7 @@ func (s *deciderService) ResolveRequest(ctx context.Context, mf *model.MediaFile
 	if reqFormat != "" && fallbackFormat != "" && !strings.EqualFold(reqFormat, fallbackFormat) {
 		log.Warn(ctx, "Requested format not available, falling back to default downsampling format",
 			"requestedFormat", reqFormat, "fallbackFormat", fallbackFormat, "id", mf.ID)
-		return s.ResolveRequest(ctx, mf, fallbackFormat, reqBitRate, offset)
+		return s.ResolveRequest(ctx, mf, fallbackFormat, reqBitRate, seek)
 	}
 
 	// Ultimate fallback — raw

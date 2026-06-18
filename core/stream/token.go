@@ -115,7 +115,7 @@ func (s *deciderService) parseTranscodeParams(tokenStr string) (*params, error) 
 	return paramsFromToken(token)
 }
 
-func (s *deciderService) ResolveRequestFromToken(ctx context.Context, token string, mf *model.MediaFile, offset int) (Request, error) {
+func (s *deciderService) ResolveRequestFromToken(ctx context.Context, token string, mf *model.MediaFile, seek time.Duration) (Request, error) {
 	p, err := s.parseTranscodeParams(token)
 	if err != nil {
 		return Request{}, errors.Join(ErrTokenInvalid, err)
@@ -129,7 +129,7 @@ func (s *deciderService) ResolveRequestFromToken(ctx context.Context, token stri
 		return Request{}, ErrTokenStale
 	}
 
-	req := Request{Seek: time.Duration(offset) * time.Second}
+	req := Request{Seek: seek}
 	if !p.DirectPlay && p.TargetFormat != "" {
 		req.Format = p.TargetFormat
 		req.BitRate = p.TargetBitrate

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/navidrome/navidrome/conf"
 	"github.com/navidrome/navidrome/core/stream"
@@ -26,7 +27,7 @@ func (api *Router) Stream(w http.ResponseWriter, r *http.Request) (*responses.Su
 	}
 	maxBitRate := p.IntOr("maxBitRate", 0)
 	format, _ := p.String("format")
-	timeOffset := p.IntOr("timeOffset", 0)
+	timeOffset := time.Duration(p.IntOr("timeOffset", 0)) * time.Second
 
 	mf, err := api.ds.MediaFile(ctx).Get(id)
 	if err != nil {

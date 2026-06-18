@@ -212,3 +212,41 @@ Pages touched:
 Unresolved:
 
 - WI-040 still needs external API boundary cleanup around second-based `timeOffset` parameters and token method signatures.
+
+## [2026-06-18] implementation | start WI-040 API boundary seek conversion
+
+Changed:
+
+- Marked WI-040 in progress before changing stream/token signatures.
+
+Sources:
+
+- Verified WI-030 commit `6b4b4294`.
+
+Pages touched:
+
+- [workitems](cue-virtual-tracks/workitems.md)
+
+Unresolved:
+
+- Convert `timeOffset` seconds at HTTP boundary and carry `time.Duration` internally.
+
+## [2026-06-18] implementation | complete WI-040 API boundary seek conversion
+
+Changed:
+
+- Marked WI-040 done after implementation and verification.
+- Marked WI-050 ready to implement.
+
+Sources:
+
+- Implementation files for WI-040.
+- Verification: `go test -tags netgo,sqlite_fts5 ./...` passed.
+
+Pages touched:
+
+- [workitems](cue-virtual-tracks/workitems.md)
+
+Unresolved:
+
+- WI-050 scanner dependency substrate is next.
