@@ -2,6 +2,7 @@ package scanner
 
 import (
 	"context"
+	"os"
 	"time"
 
 	"github.com/navidrome/navidrome/model"
