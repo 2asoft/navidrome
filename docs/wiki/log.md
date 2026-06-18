@@ -351,3 +351,41 @@ Pages touched:
 Unresolved:
 
 - WI-070 plugin capability path remains optional for initial in-tree CUE provider but is next in the current plan sequence.
+
+## [2026-06-18] implementation | start WI-070 plugin virtual-track-provider capability
+
+Changed:
+
+- Marked WI-070 in progress before plugin capability changes.
+
+Sources:
+
+- Verified WI-060 commit `f673d993`.
+
+Pages touched:
+
+- [workitems](cue-virtual-tracks/workitems.md)
+
+Unresolved:
+
+- Need follow existing plugin capability shape and avoid generated PDK work unless repository pattern requires it.
+
+## [2026-06-18] plan change | defer WI-070 plugin capability until after in-tree CUE provider
+
+Changed:
+
+- Deferred WI-070 because WI-080 explicitly allows in-tree provider first and OD-008 remains open.
+- Marked WI-080 ready to implement.
+
+Sources:
+
+- Workitems: WI-080 depends on WI-050/WI-060; WI-070 optional if implemented as plugin first.
+- Open decision OD-008 remains unresolved.
+
+Pages touched:
+
+- [workitems](cue-virtual-tracks/workitems.md)
+
+Unresolved:
+
+- WI-070 remains todo after in-tree CUE support unless OD-008 is resolved to never implement plugin capability.

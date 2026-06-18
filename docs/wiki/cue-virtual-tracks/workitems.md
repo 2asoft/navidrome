@@ -243,7 +243,7 @@ Done when:
 
 ## WI-070 - Plugin virtual-track-provider capability
 
-Status: todo; ready to implement
+Status: todo; deferred until after in-tree CUE provider
 Depends on: WI-050, WI-060
 Primary files: `plugins/capabilities/*`, `plugins/*adapter*`, PDK generated files, manifest validation tests
 
@@ -272,7 +272,7 @@ Done when:
 
 ## WI-080 - CUE parser/provider
 
-Status: todo
+Status: todo; ready to implement
 Depends on: WI-050, WI-060; WI-070 optional if implemented as plugin first
 Primary files: new `scanner/providers/cue/*` or plugin package, tests/fixtures
 
