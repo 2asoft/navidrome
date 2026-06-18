@@ -250,3 +250,43 @@ Pages touched:
 Unresolved:
 
 - WI-050 scanner dependency substrate is next.
+
+## [2026-06-18] implementation | start WI-050 scanner dependency substrate
+
+Changed:
+
+- Marked WI-050 in progress before scanner changes.
+
+Sources:
+
+- Verified WI-040 commit `185c9ef7`.
+
+Pages touched:
+
+- [workitems](cue-virtual-tracks/workitems.md)
+
+Unresolved:
+
+- Need add scanner representation for provider dependency files before CUE parsing/provider work.
+
+## [2026-06-18] implementation | partial WI-050 scanner dependency substrate
+
+Changed:
+
+- Added scanner/provider virtual track interface types.
+- Added provider dependency file classification for `.cue` sidecars.
+- Added provider dependency files and provider-declared dependencies to folder hash inputs.
+- Marked completed WI-050 subtasks; WI-050 remains in progress.
+
+Sources:
+
+- Implementation files for WI-050 dependency substrate.
+- Verification: `go test -tags netgo,sqlite_fts5 ./...` passed.
+
+Pages touched:
+
+- [workitems](cue-virtual-tracks/workitems.md)
+
+Unresolved:
+
+- Provider manager, fake provider scan flow, virtual row conversion/persistence, stale marking, and source hiding remain in WI-050.

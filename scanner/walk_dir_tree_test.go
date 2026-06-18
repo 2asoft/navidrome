@@ -35,6 +35,7 @@ var _ = Describe("walk_dir_tree", func() {
 						"root/a/.ndignore":       {Data: []byte("ignored/*")},
 						"root/a/f1.mp3":          {},
 						"root/a/f2.mp3":          {},
+						"root/a/album.cue":       {},
 						"root/a/ignored/bad.mp3": {},
 						"root/b/cover.jpg":       {},
 						"root/c/f3":              {},
@@ -92,6 +93,10 @@ var _ = Describe("walk_dir_tree", func() {
 						HaveKey("f2.mp3"),
 					))
 					Expect(folders["root/a"].imageFiles).To(BeEmpty())
+					Expect(folders["root/a"].providerFiles).To(SatisfyAll(
+						HaveLen(1),
+						HaveKey("album.cue"),
+					))
 					Expect(folders["root/b"].audioFiles).To(BeEmpty())
 					Expect(folders["root/b"].imageFiles).To(SatisfyAll(
 						HaveLen(1),

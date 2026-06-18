@@ -186,7 +186,7 @@ Done when:
 
 ## WI-050 - Scanner dependency substrate
 
-Status: todo; ready to implement
+Status: in_progress
 Depends on: WI-010
 Primary files: `scanner/walk_dir_tree.go`, `scanner/folder_entry.go`, `scanner/phase_1_folders.go`, scanner tests
 
@@ -200,9 +200,9 @@ API changes:
 
 Tasks:
 
-- [ ] Add `providerFiles`/dependency fields to `folderEntry`.
-- [ ] Include provider dependency files in folder hash.
-- [ ] Add tests that `.cue` or provider-declared files affect folder hash.
+- [x] Add `providerFiles`/dependency fields to `folderEntry`.
+- [x] Include provider dependency files in folder hash.
+- [x] Add tests that `.cue` or provider-declared files affect folder hash.
 - [ ] Add provider manager interface with in-memory fake provider tests.
 - [ ] Ensure provider warnings call scanner warning path.
 - [ ] Convert provider tracks to model rows using existing metadata mapping where possible.

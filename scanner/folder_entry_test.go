@@ -94,6 +94,11 @@ var _ = Describe("folder_entry", func() {
 				Expect(entry.hasNoFiles()).To(BeFalse())
 			})
 
+			It("returns false when folder has provider dependency files", func() {
+				entry.providerFiles["album.cue"] = ProviderDependencyFile{Name: "album.cue"}
+				Expect(entry.hasNoFiles()).To(BeFalse())
+			})
+
 			It("returns false when folder has playlists", func() {
 				entry.numPlaylists = 1
 				Expect(entry.hasNoFiles()).To(BeFalse())
@@ -238,6 +243,24 @@ var _ = Describe("folder_entry", func() {
 				hash1 := entry.hash()
 
 				entry.imageFiles["folder.png"] = &fakeDirEntry{name: "folder.png"}
+				hash2 := entry.hash()
+
+				Expect(hash1).ToNot(Equal(hash2))
+			})
+
+			It("produces different hash when provider dependency files change", func() {
+				entry.providerFiles["album.cue"] = ProviderDependencyFile{Name: "album.cue", Info: &fakeFileInfo{name: "album.cue", size: 100, modTime: time.Now()}}
+				hash1 := entry.hash()
+
+				entry.providerFiles["album.cue"] = ProviderDependencyFile{Name: "album.cue", Info: &fakeFileInfo{name: "album.cue", size: 200, modTime: time.Now()}}
+				hash2 := entry.hash()
+
+				Expect(hash1).ToNot(Equal(hash2))
+			})
+
+			It("produces different hash when provider dependencies change", func() {
+				hash1 := entry.hash()
+				entry.providerDeps = []model.MediaSegmentDependency{{ProviderName: "cue", ProviderKey: "key", LibraryID: 1, Path: "album.cue", Kind: model.MediaSegmentDependencySidecar, Size: 100, ModTime: time.Now()}}
 				hash2 := entry.hash()
 
 				Expect(hash1).ToNot(Equal(hash2))

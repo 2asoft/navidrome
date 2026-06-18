@@ -158,7 +158,7 @@ func (p *phaseFolders) producer() ppl.Producer[*folderEntry] {
 				job.numFolders.Add(1)
 				p.state.sendProgress(&ProgressInfo{
 					LibID:     job.lib.ID,
-					FileCount: uint32(len(folder.audioFiles)),
+					FileCount: uint32(len(folder.audioFiles) + len(folder.providerFiles)),
 					Path:      folder.path,
 					Phase:     "1",
 				})
@@ -166,7 +166,7 @@ func (p *phaseFolders) producer() ppl.Producer[*folderEntry] {
 				// Log folder info
 				log.Trace(p.ctx, "Scanner: Checking folder state", " folder", folder.path, "_updTime", folder.updTime,
 					"_modTime", folder.modTime, "_lastScanStartedAt", folder.job.lib.LastScanStartedAt,
-					"numAudioFiles", len(folder.audioFiles), "numImageFiles", len(folder.imageFiles),
+					"numAudioFiles", len(folder.audioFiles), "numImageFiles", len(folder.imageFiles), "numProviderFiles", len(folder.providerFiles),
 					"numPlaylists", folder.numPlaylists, "numSubfolders", folder.numSubFolders)
 
 				// Check if folder is outdated

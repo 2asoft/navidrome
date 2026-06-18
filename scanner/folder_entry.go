@@ -1,6 +1,7 @@
 package scanner
 
 import (
+	"cmp"
 	"crypto/md5"
 	"encoding/hex"
 	"fmt"
@@ -17,14 +18,15 @@ import (
 
 func newFolderEntry(job *scanJob, id, path string, updTime time.Time, hash string) *folderEntry {
 	f := &folderEntry{
-		id:         id,
-		job:        job,
-		path:       path,
-		audioFiles: make(map[string]fs.DirEntry),
-		imageFiles: make(map[string]fs.DirEntry),
-		albumIDMap: make(map[string]string),
-		updTime:    updTime,
-		prevHash:   hash,
+		id:            id,
+		job:           job,
+		path:          path,
+		audioFiles:    make(map[string]fs.DirEntry),
+		imageFiles:    make(map[string]fs.DirEntry),
+		providerFiles: make(map[string]ProviderDependencyFile),
+		albumIDMap:    make(map[string]string),
+		updTime:       updTime,
+		prevHash:      hash,
 	}
 	return f
 }
@@ -38,6 +40,10 @@ type folderEntry struct {
 	updTime         time.Time // from DB
 	audioFiles      map[string]fs.DirEntry
 	imageFiles      map[string]fs.DirEntry
+	providerFiles   map[string]ProviderDependencyFile
+	providerDeps    []model.MediaSegmentDependency
+	virtualTracks   model.MediaFiles
+	segments        []model.MediaSegment
 	numPlaylists    int
 	numSubFolders   int
 	imagesUpdatedAt time.Time
@@ -51,7 +57,7 @@ type folderEntry struct {
 }
 
 func (f *folderEntry) hasNoFiles() bool {
-	return len(f.audioFiles) == 0 && len(f.imageFiles) == 0 && f.numPlaylists == 0
+	return len(f.audioFiles) == 0 && len(f.imageFiles) == 0 && len(f.providerFiles) == 0 && f.numPlaylists == 0
 }
 
 func (f *folderEntry) isEmpty() bool {
@@ -92,11 +98,13 @@ func (f *folderEntry) hash() string {
 		f.imagesUpdatedAt.UTC(),
 	)
 
-	// Sort the keys of audio and image files to ensure consistent hashing
+	// Sort the keys of audio, image, and provider dependency files to ensure consistent hashing
 	audioKeys := slices.Collect(maps.Keys(f.audioFiles))
 	slices.Sort(audioKeys)
 	imageKeys := slices.Collect(maps.Keys(f.imageFiles))
 	slices.Sort(imageKeys)
+	providerKeys := slices.Collect(maps.Keys(f.providerFiles))
+	slices.Sort(providerKeys)
 
 	// Include audio files with their size and modtime
 	for _, key := range audioKeys {
@@ -112,6 +120,23 @@ func (f *folderEntry) hash() string {
 		if info, err := f.imageFiles[key].Info(); err == nil {
 			_, _ = fmt.Fprintf(h, ":%d:%s", info.Size(), info.ModTime().UTC().String())
 		}
+	}
+
+	// Include provider dependency files with their size and modtime
+	for _, key := range providerKeys {
+		file := f.providerFiles[key]
+		_, _ = io.WriteString(h, key)
+		if file.Info != nil {
+			_, _ = fmt.Fprintf(h, ":%d:%s", file.Info.Size(), file.Info.ModTime().UTC().String())
+		}
+	}
+
+	providerDeps := slices.Clone(f.providerDeps)
+	slices.SortFunc(providerDeps, func(a, b model.MediaSegmentDependency) int {
+		return cmp.Compare(a.ProviderName+":"+a.ProviderKey+":"+a.Path, b.ProviderName+":"+b.ProviderKey+":"+b.Path)
+	})
+	for _, dep := range providerDeps {
+		_, _ = fmt.Fprintf(h, ":%s:%s:%d:%s:%s:%d:%s:%s", dep.ProviderName, dep.ProviderKey, dep.LibraryID, dep.Path, dep.Kind, dep.Size, dep.ModTime.UTC().String(), dep.ContentHash)
 	}
 
 	return hex.EncodeToString(h.Sum(nil))
