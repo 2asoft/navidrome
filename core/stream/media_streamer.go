@@ -60,13 +60,13 @@ type streamJob struct {
 	sampleRate int
 	bitDepth   int
 	channels   int
-	offset     int
+	seek       time.Duration
 }
 
 func (j *streamJob) Key() string {
 	return fmt.Sprintf("%s.%s.%s.%s.%d.%d.%d.%d.%d.%d.%d.%s.%d", j.mf.ID, j.mf.UpdatedAt.Format(time.RFC3339Nano), j.filePath,
 		j.source.SourceUpdatedAt.Format(time.RFC3339Nano), j.source.SourceSize, j.source.Start.Nanoseconds(), j.source.End.Nanoseconds(),
-		j.bitRate, j.sampleRate, j.bitDepth, j.channels, j.format, j.offset)
+		j.bitRate, j.sampleRate, j.bitDepth, j.channels, j.format, j.seek.Nanoseconds())
 }
 
 // NewStream creates a Stream for the given MediaFile and Request. It handles both raw streaming (no transcoding)
@@ -98,7 +98,7 @@ func (ms *mediaStreamer) NewStream(ctx context.Context, mf *model.MediaFile, req
 
 	if format == "raw" {
 		log.Debug(ctx, "Streaming RAW file", "id", mf.ID, "path", filePath,
-			"requestBitrate", req.BitRate, "requestFormat", req.Format, "requestOffset", req.Offset,
+			"requestBitrate", req.BitRate, "requestFormat", req.Format, "requestSeek", req.Seek,
 			"originalBitrate", mf.BitRate, "originalFormat", mf.Suffix,
 			"selectedBitrate", bitRate, "selectedFormat", format)
 		if !source.DirectPlayAllowed {
@@ -124,7 +124,7 @@ func (ms *mediaStreamer) NewStream(ctx context.Context, mf *model.MediaFile, req
 		sampleRate: req.SampleRate,
 		bitDepth:   req.BitDepth,
 		channels:   req.Channels,
-		offset:     req.Offset,
+		seek:       req.Seek,
 	}
 	r, err := ms.cache.Get(ctx, job)
 	if err != nil {
@@ -142,7 +142,7 @@ func (ms *mediaStreamer) NewStream(ctx context.Context, mf *model.MediaFile, req
 	s.Seeker = r.Seeker
 
 	log.Debug(ctx, "Streaming TRANSCODED file", "id", mf.ID, "path", filePath,
-		"requestBitrate", req.BitRate, "requestFormat", req.Format, "requestOffset", req.Offset,
+		"requestBitrate", req.BitRate, "requestFormat", req.Format, "requestSeek", req.Seek,
 		"originalBitrate", mf.BitRate, "originalFormat", mf.Suffix,
 		"selectedBitrate", bitRate, "selectedFormat", format, "cached", cached, "seekable", s.Seekable())
 
@@ -274,6 +274,15 @@ func NewTranscodingCache() TranscodingCache {
 				transcodingCtx = request.AddValues(context.Background(), ctx)
 			}
 
+			source, err := job.source.ApplySeek(job.seek)
+			if err != nil {
+				release()
+				return nil, err
+			}
+			var end *time.Duration
+			if source.IsSegment() {
+				end = &source.End
+			}
 			out, err := job.ms.transcoder.Transcode(transcodingCtx, ffmpeg.TranscodeOptions{
 				Command:    command,
 				Format:     job.format,
@@ -282,7 +291,8 @@ func NewTranscodingCache() TranscodingCache {
 				SampleRate: job.sampleRate,
 				BitDepth:   job.bitDepth,
 				Channels:   job.channels,
-				Offset:     job.offset,
+				Start:      source.Start,
+				End:        end,
 			})
 			if err != nil {
 				release()

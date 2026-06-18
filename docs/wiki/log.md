@@ -174,3 +174,41 @@ Unresolved:
 
 - Segment streams still need FFmpeg bounded slicing in WI-030.
 - OD-005 and OD-006 remain open for protocol/export path behavior.
+
+## [2026-06-18] implementation | start WI-030 FFmpeg segment slicing
+
+Changed:
+
+- Marked WI-030 in progress before FFmpeg and stream request changes.
+
+Sources:
+
+- Verified WI-020 commit `280533cb`.
+
+Pages touched:
+
+- [workitems](cue-virtual-tracks/workitems.md)
+
+Unresolved:
+
+- Need replace internal `Request.Offset`/`TranscodeOptions.Offset` with duration-based seek/start/end handling.
+
+## [2026-06-18] implementation | complete WI-030 FFmpeg segment slicing
+
+Changed:
+
+- Marked WI-030 done after implementation and verification.
+- Marked WI-040 ready to implement.
+
+Sources:
+
+- Implementation files for WI-030.
+- Verification: `go test -tags netgo,sqlite_fts5 ./...` passed.
+
+Pages touched:
+
+- [workitems](cue-virtual-tracks/workitems.md)
+
+Unresolved:
+
+- WI-040 still needs external API boundary cleanup around second-based `timeOffset` parameters and token method signatures.

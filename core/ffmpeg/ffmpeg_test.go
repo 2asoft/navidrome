@@ -38,23 +38,23 @@ var _ = Describe("ffmpeg", func() {
 	})
 	Describe("createFFmpegCommand", func() {
 		It("creates a valid command line", func() {
-			args := createFFmpegCommand("ffmpeg -i %s -b:a %bk mp3 -", "/music library/file.mp3", 123, 0)
+			args := createFFmpegCommand("ffmpeg -i %s -b:a %bk mp3 -", "/music library/file.mp3", 123, 0, nil)
 			Expect(args).To(Equal([]string{"ffmpeg", "-i", "/music library/file.mp3", "-b:a", "123k", "mp3", "-"}))
 		})
 		It("handles extra spaces in the command string", func() {
-			args := createFFmpegCommand("ffmpeg    -i %s -b:a    %bk      mp3 -", "/music library/file.mp3", 123, 0)
+			args := createFFmpegCommand("ffmpeg    -i %s -b:a    %bk      mp3 -", "/music library/file.mp3", 123, 0, nil)
 			Expect(args).To(Equal([]string{"ffmpeg", "-i", "/music library/file.mp3", "-b:a", "123k", "mp3", "-"}))
 		})
 		Context("when command has time offset param", func() {
 			It("creates a valid command line with offset", func() {
-				args := createFFmpegCommand("ffmpeg -ss %t -i %s -b:a %bk mp3 -", "/music library/file.mp3", 123, 456)
+				args := createFFmpegCommand("ffmpeg -ss %t -i %s -b:a %bk mp3 -", "/music library/file.mp3", 123, 456*time.Second, nil)
 				Expect(args).To(Equal([]string{"ffmpeg", "-ss", "456", "-i", "/music library/file.mp3", "-b:a", "123k", "mp3", "-"}))
 			})
 
 		})
 		Context("when command does not have time offset param", func() {
 			It("adds time offset before the input file name", func() {
-				args := createFFmpegCommand("ffmpeg -i %s -b:a %bk mp3 -", "/music library/file.mp3", 123, 456)
+				args := createFFmpegCommand("ffmpeg -i %s -b:a %bk mp3 -", "/music library/file.mp3", 123, 456*time.Second, nil)
 				Expect(args).To(Equal([]string{"ffmpeg", "-ss", "456", "-i", "/music library/file.mp3", "-b:a", "123k", "mp3", "-"}))
 			})
 		})
@@ -160,16 +160,40 @@ var _ = Describe("ffmpeg", func() {
 			}))
 		})
 
-		It("includes offset when specified", func() {
+		It("includes start when specified", func() {
 			args := buildDynamicArgs(TranscodeOptions{
 				Format:   "mp3",
 				FilePath: "/music/file.mp3",
 				BitRate:  192,
-				Offset:   30,
+				Start:    30 * time.Second,
 			})
 			Expect(args).To(Equal([]string{
 				"ffmpeg",
 				"-ss", "30",
+				"-i", "/music/file.mp3",
+				"-map", "0:a:0",
+				"-map_metadata", "0", "-map_metadata", "0:s:a:0",
+				"-c:a", "libmp3lame",
+				"-b:a", "192k",
+				"-v", "0",
+				"-f", "mp3",
+				"-",
+			}))
+		})
+
+		It("includes segment end when specified", func() {
+			end := 40 * time.Second
+			args := buildDynamicArgs(TranscodeOptions{
+				Format:   "mp3",
+				FilePath: "/music/file.mp3",
+				BitRate:  192,
+				Start:    10 * time.Second,
+				End:      &end,
+			})
+			Expect(args).To(Equal([]string{
+				"ffmpeg",
+				"-ss", "10",
+				"-to", "40",
 				"-i", "/music/file.mp3",
 				"-map", "0:a:0",
 				"-map_metadata", "0", "-map_metadata", "0:s:a:0",
@@ -264,6 +288,22 @@ var _ = Describe("ffmpeg", func() {
 	})
 
 	Describe("buildTemplateArgs", func() {
+		It("injects start and end into custom template", func() {
+			end := 40 * time.Second
+			args := buildTemplateArgs(TranscodeOptions{
+				Command:  "ffmpeg -i %s -b:a %bk -v 0 -f mp3 -",
+				FilePath: "/music/file.flac",
+				BitRate:  192,
+				Start:    10 * time.Second,
+				End:      &end,
+			})
+			Expect(args).To(Equal([]string{
+				"ffmpeg", "-ss", "10", "-to", "40", "-i", "/music/file.flac",
+				"-b:a", "192k", "-v", "0", "-f", "mp3",
+				"-",
+			}))
+		})
+
 		It("injects -ar and -ac into custom template", func() {
 			args := buildTemplateArgs(TranscodeOptions{
 				Command:    "ffmpeg -i %s -b:a %bk -v 0 -f mp3 -",

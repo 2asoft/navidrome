@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"time"
 
 	"github.com/navidrome/navidrome/conf"
 	"github.com/navidrome/navidrome/server/subsonic/responses"
@@ -134,7 +135,7 @@ var _ = Describe("stream.view (legacy streaming)", Ordered, func() {
 		It("passes timeOffset to the stream request", func() {
 			w := doRawReq("stream", "id", flacTrackID, "format", "mp3", "timeOffset", "30")
 			Expect(w.Code).To(Equal(http.StatusOK))
-			Expect(streamerSpy.LastRequest.Offset).To(Equal(30))
+			Expect(streamerSpy.LastRequest.Seek).To(Equal(30 * time.Second))
 		})
 	})
 

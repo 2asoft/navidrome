@@ -684,7 +684,7 @@ var _ = Describe("Transcode Endpoints", Ordered, func() {
 				w := doRawReq("getTranscodeStream", "mediaId", mp3TrackID, "mediaType", "song",
 					"transcodeParams", token, "offset", "30")
 				Expect(w.Code).To(Equal(http.StatusOK))
-				Expect(streamerSpy.LastRequest.Offset).To(Equal(30))
+				Expect(streamerSpy.LastRequest.Seek).To(Equal(30 * time.Second))
 			})
 		})
 	})

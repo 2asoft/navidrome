@@ -25,7 +25,7 @@ type Request struct {
 	SampleRate int
 	BitDepth   int
 	Channels   int
-	Offset     int // seconds
+	Seek       time.Duration
 }
 
 // ClientInfo represents client playback capabilities.

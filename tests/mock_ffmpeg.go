@@ -17,11 +17,12 @@ func NewMockFFmpeg(data string) *MockFFmpeg {
 
 type MockFFmpeg struct {
 	io.Reader
-	lock             sync.Mutex
-	closed           atomic.Bool
-	Error            error
-	ProbeAudioResult *ffmpeg.AudioProbeResult
-	ProbeAvailable   bool
+	lock                 sync.Mutex
+	closed               atomic.Bool
+	Error                error
+	ProbeAudioResult     *ffmpeg.AudioProbeResult
+	ProbeAvailable       bool
+	LastTranscodeOptions ffmpeg.TranscodeOptions
 }
 
 func (ff *MockFFmpeg) IsAvailable() bool {
@@ -32,7 +33,8 @@ func (ff *MockFFmpeg) IsProbeAvailable() bool {
 	return ff.ProbeAvailable
 }
 
-func (ff *MockFFmpeg) Transcode(_ context.Context, _ ffmpeg.TranscodeOptions) (io.ReadCloser, error) {
+func (ff *MockFFmpeg) Transcode(_ context.Context, opts ffmpeg.TranscodeOptions) (io.ReadCloser, error) {
+	ff.LastTranscodeOptions = opts
 	if ff.Error != nil {
 		return nil, ff.Error
 	}

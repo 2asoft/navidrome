@@ -3,6 +3,7 @@ package stream
 import (
 	"context"
 	"strings"
+	"time"
 
 	"github.com/navidrome/navidrome/conf"
 	"github.com/navidrome/navidrome/log"
@@ -60,7 +61,7 @@ func buildLegacyClientInfo(mf *model.MediaFile, reqFormat string, reqBitRate int
 // into a fully specified Request.
 func (s *deciderService) ResolveRequest(ctx context.Context, mf *model.MediaFile, reqFormat string, reqBitRate int, offset int) Request {
 	var req Request
-	req.Offset = offset
+	req.Seek = time.Duration(offset) * time.Second
 
 	if reqFormat == "raw" {
 		req.Format = "raw"

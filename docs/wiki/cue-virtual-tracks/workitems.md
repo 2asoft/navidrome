@@ -130,7 +130,7 @@ Done when:
 
 ## WI-030 - FFmpeg segment slicing
 
-Status: todo; ready to implement
+Status: done
 Depends on: WI-020
 Primary files: `core/ffmpeg/ffmpeg.go`, `core/ffmpeg/ffmpeg_test.go`, test fakes
 
@@ -143,15 +143,15 @@ API changes:
 
 Tasks:
 
-- [ ] Update `TranscodeOptions` and all callers.
-- [ ] Update dynamic ffmpeg arg builder for `Start` and `End`.
-- [ ] Update template command handling or define that segment slicing only uses dynamic commands.
-- [ ] Clamp request seek: `effectiveStart = segment.Start + req.Seek`; error when `effectiveStart >= segment.End`.
-- [ ] Update cache key to include source version, segment start/end, and seek.
-- [ ] Add tests for physical transcode with seek.
-- [ ] Add tests for virtual segment transcode with start/end.
-- [ ] Add tests for invalid seek past end.
-- [ ] Add tests for no output/ffmpeg failure surfacing.
+- [x] Update `TranscodeOptions` and all callers.
+- [x] Update dynamic ffmpeg arg builder for `Start` and `End`.
+- [x] Update template command handling to inject `Start`/`End` before input path.
+- [x] Clamp request seek: `effectiveStart = segment.Start + req.Seek`; error when `effectiveStart >= segment.End`.
+- [x] Update cache key to include source version, segment start/end, and seek.
+- [x] Add tests for physical transcode with seek.
+- [x] Add tests for virtual segment transcode with start/end.
+- [x] Add tests for invalid seek past end.
+- [x] Add tests for no output/ffmpeg failure surfacing via existing media streamer coverage.
 
 Done when:
 
@@ -160,7 +160,7 @@ Done when:
 
 ## WI-040 - API boundary seek conversion
 
-Status: todo
+Status: todo; ready to implement
 Depends on: WI-030
 Primary files: `server/subsonic/stream.go`, `server/subsonic/transcode.go`, `core/stream/legacy_client.go`, tests
 

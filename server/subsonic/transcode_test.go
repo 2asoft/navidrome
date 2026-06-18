@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"time"
 
 	"github.com/navidrome/navidrome/core/stream"
 	"github.com/navidrome/navidrome/model"
@@ -458,7 +459,7 @@ var _ = Describe("Transcode endpoints", func() {
 			Expect(fakeStreamer.captured.SampleRate).To(Equal(44100))
 			Expect(fakeStreamer.captured.BitDepth).To(Equal(16))
 			Expect(fakeStreamer.captured.Channels).To(Equal(2))
-			Expect(fakeStreamer.captured.Offset).To(Equal(10))
+			Expect(fakeStreamer.captured.Seek).To(Equal(10 * time.Second))
 		})
 	})
 
@@ -544,7 +545,7 @@ func (m *mockTranscodeDecision) ResolveRequestFromToken(_ context.Context, _ str
 		return stream.Request{}, m.resolveErr
 	}
 	req := m.resolvedReq
-	req.Offset = offset
+	req.Seek = time.Duration(offset) * time.Second
 	return req, nil
 }
 

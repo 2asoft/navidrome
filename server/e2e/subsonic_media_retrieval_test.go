@@ -2,6 +2,7 @@ package e2e
 
 import (
 	"net/http"
+	"time"
 
 	"github.com/navidrome/navidrome/conf"
 	"github.com/navidrome/navidrome/conf/configtest"
@@ -101,7 +102,7 @@ var _ = Describe("Media Retrieval Endpoints", Ordered, func() {
 
 			Expect(w.Code).To(Equal(http.StatusOK))
 			Expect(streamerSpy.LastRequest.Format).To(Equal("opus"))
-			Expect(streamerSpy.LastRequest.Offset).To(Equal(30))
+			Expect(streamerSpy.LastRequest.Seek).To(Equal(30 * time.Second))
 		})
 	})
 

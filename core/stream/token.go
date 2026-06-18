@@ -129,7 +129,7 @@ func (s *deciderService) ResolveRequestFromToken(ctx context.Context, token stri
 		return Request{}, ErrTokenStale
 	}
 
-	req := Request{Offset: offset}
+	req := Request{Seek: time.Duration(offset) * time.Second}
 	if !p.DirectPlay && p.TargetFormat != "" {
 		req.Format = p.TargetFormat
 		req.BitRate = p.TargetBitrate

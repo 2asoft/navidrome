@@ -30,7 +30,8 @@ type TranscodeOptions struct {
 	SampleRate int // 0 = no constraint
 	Channels   int // 0 = no constraint
 	BitDepth   int // 0 = no constraint; valid values: 16, 24, 32
-	Offset     int // seconds
+	Start      time.Duration
+	End        *time.Duration
 }
 
 // AudioProbeResult contains authoritative audio stream properties from ffprobe.
@@ -78,6 +79,12 @@ func (e *ffmpeg) Transcode(ctx context.Context, opts TranscodeOptions) (io.ReadC
 	}
 	if err := fileExists(opts.FilePath); err != nil {
 		return nil, err
+	}
+	if opts.Start < 0 {
+		return nil, fmt.Errorf("transcode start cannot be negative")
+	}
+	if opts.End != nil && *opts.End <= opts.Start {
+		return nil, fmt.Errorf("transcode end must be after start")
 	}
 	var args []string
 	if isDefaultCommand(opts.Format, opts.Command) {
@@ -128,7 +135,7 @@ func (e *ffmpeg) ExtractImage(ctx context.Context, path string) (io.ReadCloser, 
 	if err := fileExists(path); err != nil {
 		return nil, err
 	}
-	args := createFFmpegCommand(extractImageCmd, path, 0, 0)
+	args := createFFmpegCommand(extractImageCmd, path, 0, 0, nil)
 	return e.start(ctx, args)
 }
 
@@ -161,7 +168,7 @@ func (e *ffmpeg) ProbeAudioStream(ctx context.Context, filePath string) (*AudioP
 	if err := fileExists(filePath); err != nil {
 		return nil, err
 	}
-	args := createFFmpegCommand(probeAudioStreamCmd, filePath, 0, 0)
+	args := createFFmpegCommand(probeAudioStreamCmd, filePath, 0, 0, nil)
 	log.Trace(ctx, "Executing ffprobe command", "args", args)
 	cmd := exec.CommandContext(ctx, args[0], args[1:]...) // #nosec
 	output, err := cmd.Output()
@@ -396,8 +403,11 @@ func buildDynamicArgs(opts TranscodeOptions) []string {
 	cmdPath, _ := ffmpegCmd()
 	args := []string{cmdPath}
 
-	if opts.Offset > 0 {
-		args = append(args, "-ss", strconv.Itoa(opts.Offset))
+	if opts.Start > 0 {
+		args = append(args, "-ss", formatDuration(opts.Start))
+	}
+	if opts.End != nil {
+		args = append(args, "-to", formatDuration(*opts.End))
 	}
 
 	args = append(args, "-i", opts.FilePath)
@@ -436,7 +446,7 @@ func buildDynamicArgs(opts TranscodeOptions) []string {
 // core/stream/codec.go codecMax* helpers), so injecting them unconditionally is safe —
 // ffmpeg honors the last occurrence of a duplicate flag.
 func buildTemplateArgs(opts TranscodeOptions) []string {
-	args := createFFmpegCommand(opts.Command, opts.FilePath, opts.BitRate, opts.Offset)
+	args := createFFmpegCommand(opts.Command, opts.FilePath, opts.BitRate, opts.Start, opts.End)
 	return injectDynamicAudioFlags(args, opts)
 }
 
@@ -496,11 +506,11 @@ func bitDepthToSampleFmt(bitDepth int) string {
 }
 
 // Path will always be an absolute path
-func createFFmpegCommand(cmd, path string, maxBitRate, offset int) []string {
+func createFFmpegCommand(cmd, path string, maxBitRate int, start time.Duration, end *time.Duration) []string {
 	var args []string
 	for _, s := range fixCmd(cmd) {
 		if strings.Contains(s, "%s") {
-			if offset > 0 && !strings.Contains(cmd, "%t") {
+			if (start > 0 && !strings.Contains(cmd, "%t")) || end != nil {
 				// Pre-input seeking: ffmpeg seeks at the demuxer level (fast)
 				// instead of decoding all frames up to the offset (slow).
 				insertAt := len(args)
@@ -510,17 +520,30 @@ func createFFmpegCommand(cmd, path string, maxBitRate, offset int) []string {
 						break
 					}
 				}
-				args = slices.Insert(args, insertAt, "-ss", strconv.Itoa(offset))
+				injected := make([]string, 0, 4)
+				if start > 0 && !strings.Contains(cmd, "%t") {
+					injected = append(injected, "-ss", formatDuration(start))
+				}
+				if end != nil {
+					injected = append(injected, "-to", formatDuration(*end))
+				}
+				args = slices.Insert(args, insertAt, injected...)
 			}
 			s = strings.ReplaceAll(s, "%s", path)
 			args = append(args, s)
 		} else {
-			s = strings.ReplaceAll(s, "%t", strconv.Itoa(offset))
+			s = strings.ReplaceAll(s, "%t", formatDuration(start))
 			s = strings.ReplaceAll(s, "%b", strconv.Itoa(maxBitRate))
 			args = append(args, s)
 		}
 	}
 	return args
+}
+
+func formatDuration(d time.Duration) string {
+	value := strconv.FormatFloat(d.Seconds(), 'f', 9, 64)
+	value = strings.TrimRight(value, "0")
+	return strings.TrimRight(value, ".")
 }
 
 func createProbeCommand(cmd string, inputs []string) []string {

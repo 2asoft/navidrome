@@ -2,6 +2,7 @@ package stream
 
 import (
 	"context"
+	"time"
 
 	"github.com/navidrome/navidrome/conf"
 	"github.com/navidrome/navidrome/conf/configtest"
@@ -230,7 +231,7 @@ var _ = Describe("ResolveRequest", func() {
 		req := decider.ResolveRequest(ctx, mf, "opus", 128, 30)
 
 		Expect(req.Format).To(Equal("opus"))
-		Expect(req.Offset).To(Equal(30))
+		Expect(req.Seek).To(Equal(30 * time.Second))
 	})
 
 	Context("Server-side player transcoding override", func() {

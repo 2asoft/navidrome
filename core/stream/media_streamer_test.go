@@ -5,9 +5,11 @@ import (
 	"errors"
 	"io"
 	"os"
+	"time"
 
 	"github.com/navidrome/navidrome/conf"
 	"github.com/navidrome/navidrome/conf/configtest"
+	"github.com/navidrome/navidrome/core/media"
 	"github.com/navidrome/navidrome/core/stream"
 	"github.com/navidrome/navidrome/log"
 	"github.com/navidrome/navidrome/model"
@@ -62,6 +64,39 @@ var _ = Describe("MediaStreamer", func() {
 			Expect(err).To(BeNil())
 			Expect(s.Seekable()).To(BeFalse())
 			Expect(s.Duration()).To(Equal(float32(257.0)))
+		})
+
+		It("passes physical seek to ffmpeg start", func() {
+			s, err := streamer.NewStream(ctx, mf, stream.Request{Format: "mp3", BitRate: 64, Seek: 30 * time.Second})
+			Expect(err).To(BeNil())
+			defer s.Close()
+			Expect(ffmpeg.LastTranscodeOptions.Start).To(Equal(30 * time.Second))
+			Expect(ffmpeg.LastTranscodeOptions.End).To(BeNil())
+		})
+
+		It("passes virtual segment bounds to ffmpeg", func() {
+			segment := &model.MediaSegment{StartNS: int64((10 * time.Second).Nanoseconds()), EndNS: int64((40 * time.Second).Nanoseconds())}
+			locator := fakeLocator{source: &media.StreamSource{MediaFile: mf, FilePath: mf.AbsolutePath(), Segment: segment, Start: 10 * time.Second, End: 40 * time.Second, SourceUpdatedAt: time.Now(), SourceSize: 1}}
+			segmentCache := stream.NewTranscodingCache()
+			Eventually(func() bool { return segmentCache.Available(context.TODO()) }).Should(BeTrue())
+			segmentStreamer := stream.NewMediaStreamer(ds, locator, ffmpeg, segmentCache)
+
+			s, err := segmentStreamer.NewStream(ctx, mf, stream.Request{Format: "mp3", BitRate: 64, Seek: 5 * time.Second})
+			Expect(err).To(BeNil())
+			defer s.Close()
+			Expect(ffmpeg.LastTranscodeOptions.Start).To(Equal(15 * time.Second))
+			Expect(*ffmpeg.LastTranscodeOptions.End).To(Equal(40 * time.Second))
+		})
+
+		It("rejects virtual segment seek past the end", func() {
+			segment := &model.MediaSegment{StartNS: int64((10 * time.Second).Nanoseconds()), EndNS: int64((40 * time.Second).Nanoseconds())}
+			locator := fakeLocator{source: &media.StreamSource{MediaFile: mf, FilePath: mf.AbsolutePath(), Segment: segment, Start: 10 * time.Second, End: 40 * time.Second, SourceUpdatedAt: time.Now(), SourceSize: 1}}
+			segmentCache := stream.NewTranscodingCache()
+			Eventually(func() bool { return segmentCache.Available(context.TODO()) }).Should(BeTrue())
+			segmentStreamer := stream.NewMediaStreamer(ds, locator, ffmpeg, segmentCache)
+
+			_, err := segmentStreamer.NewStream(ctx, mf, stream.Request{Format: "mp3", BitRate: 64, Seek: 30 * time.Second})
+			Expect(err).To(MatchError(media.ErrSegmentSeekOutOfRange))
 		})
 		It("rejects transcode requests beyond MaxConcurrent with ErrTooManyTranscodes", func() {
 			// Use an ffmpeg whose Read blocks indefinitely so the cache's
@@ -140,3 +175,12 @@ var _ = Describe("MediaStreamer", func() {
 		})
 	})
 })
+
+type fakeLocator struct {
+	source *media.StreamSource
+	err    error
+}
+
+func (f fakeLocator) Locate(context.Context, *model.MediaFile) (*media.StreamSource, error) {
+	return f.source, f.err
+}
