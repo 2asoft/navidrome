@@ -61,3 +61,38 @@ Unresolved:
 
 - No implementation started.
 - Open decisions block implementation workitems as listed in [open decisions](cue-virtual-tracks/open-decisions.md).
+
+## [2026-06-18] decision | accept CUE virtual tracks implementation gate
+
+Changed:
+
+- Recorded user acceptance of recommended blocking decisions.
+- Marked WI-001 done and WI-010 ready to implement.
+- Updated architecture and API plan to use accepted decisions instead of recommendations.
+
+Sources:
+
+- User prompt on 2026-06-18: "recommendations accepted".
+
+Pages touched:
+
+- [overview](cue-virtual-tracks/overview.md)
+- [architecture](cue-virtual-tracks/architecture.md)
+- [API plan](cue-virtual-tracks/api-plan.md)
+- [workitems](cue-virtual-tracks/workitems.md)
+- [open decisions](cue-virtual-tracks/open-decisions.md)
+- [index](index.md)
+
+Accepted decisions:
+
+- Separate `media_segment` table.
+- `core/media.MediaLocator`.
+- Hide backing source track by default.
+- Assign `INDEX 00` pregap to previous track.
+- Mark virtual rows missing first, with GC later where existing semantics fit.
+- Store nanoseconds plus optional CUE frame75 metadata.
+- No backwards-compatibility shims for superseded internal Go APIs.
+
+Unresolved:
+
+- OD-005, OD-006, and OD-008 remain open for later workitems and do not block WI-010.

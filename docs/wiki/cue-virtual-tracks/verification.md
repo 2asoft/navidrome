@@ -42,7 +42,7 @@ Tests to add/run:
   - duplicate provider key rejection/update
   - segment fetch by media id
   - dependency fetch by folder/path
-  - stale provider keys marked/deleted according to OD-007
+  - stale provider keys marked missing according to OD-007
 - Migration/schema test or lightweight DB creation test.
 
 Likely commands:
@@ -128,7 +128,7 @@ Tests to add/run:
 - Fake provider emits two virtual tracks for one source file.
 - Scanner persists two `media_file` rows plus two `media_segment` rows.
 - Provider warnings appear in scanner warning channel/log path.
-- Stale provider outputs are marked/deleted according to OD-007.
+- Stale provider outputs are marked missing according to OD-007.
 - Physical-only scan remains unchanged.
 
 Likely commands:

@@ -1,14 +1,24 @@
 # Open decisions: CUE virtual tracks
 
-Status: draft
+Status: current
 Last updated: 2026-06-18
 
 Decisions here block or steer [workitems](workitems.md). Update this page before changing implementation direction.
 
+Accepted by user on 2026-06-18:
+
+- OD-001: use separate `media_segment` table.
+- OD-002: use `core/media.MediaLocator`.
+- OD-003: hide source track by default.
+- OD-004: attach `INDEX 00` pregap to previous track.
+- OD-007: mark virtual rows missing first, then use GC semantics where possible.
+- OD-009: store nanoseconds plus optional CUE 75fps frame fields.
+- Internal Go APIs do not keep backwards-compatibility shims; migrate all callers in coherent workitems.
+
 ## OD-001 - Segment storage shape
 
-Status: open
-Blocks: WI-010
+Status: accepted
+Blocks: none; unblocks WI-010
 Owner: architecture/DB implementer
 Deadline: before WI-010 implementation
 
@@ -23,14 +33,14 @@ Options:
    - Pros: fewer joins.
    - Cons: many nullable/zero fields on all rows; CUE/provider concerns leak into main model.
 
-Current recommendation: separate table.
+Accepted decision: separate table keyed by `media_file_id`.
 
-Evidence needed: query/performance impact and migration complexity.
+Rationale: keeps optional segment data out of every physical row and prevents CUE/provider concerns from leaking into the main media table.
 
 ## OD-002 - Locator package and naming
 
-Status: open
-Blocks: WI-020
+Status: accepted
+Blocks: none; unblocks WI-020
 Owner: streaming implementer
 Deadline: before WI-020 implementation
 
@@ -45,12 +55,14 @@ Options:
    - Pros: describes content location generally.
    - Cons: new package boundary.
 
-Current recommendation: `core/media` if accepted by repo conventions; otherwise `core/stream` with no streaming-specific types in interface names.
+Accepted decision: `core/media.MediaLocator`.
+
+Rationale: locating playable content is used by streaming, archive, jukebox, and native inspect paths; it is not streaming-only.
 
 ## OD-003 - Hide source track default
 
-Status: open
-Blocks: WI-050, WI-080, WI-120
+Status: accepted
+Blocks: none; unblocks WI-050/WI-080 source visibility work
 Owner: product/maintainer decision
 Deadline: before source hiding implementation
 
@@ -68,12 +80,14 @@ Options:
    - Pros: flexible.
    - Cons: more config and test matrix.
 
-Current recommendation: hide by default with provider setting to show both later if needed.
+Accepted decision: hide backing source by default when valid virtual tracks are emitted.
+
+Rationale: avoids duplicate album/search results and keeps virtual tracks as the user-visible representation.
 
 ## OD-004 - Pregap policy
 
-Status: open
-Blocks: WI-080
+Status: accepted
+Blocks: none; unblocks WI-080 pregap fixture expectations
 Owner: CUE provider implementer
 Deadline: before CUE fixture tests finalized
 
@@ -91,7 +105,9 @@ Options:
    - Pros: covers edge cases.
    - Cons: more complexity.
 
-Current recommendation: attach `INDEX 00` to previous track, warn for unsupported exotic indexes.
+Accepted decision: attach `INDEX 00` pregap to previous track; warn for unsupported exotic indexes.
+
+Rationale: matches common player/software behavior and keeps adjacent segment boundaries consistent.
 
 ## OD-005 - Subsonic real path for virtual tracks
 
@@ -141,8 +157,8 @@ Current recommendation: stream URLs when context supports it; otherwise syntheti
 
 ## OD-007 - Virtual row deletion vs missing marking
 
-Status: open
-Blocks: WI-010, WI-050
+Status: accepted
+Blocks: none; unblocks WI-010/WI-050 stale virtual row handling
 Owner: scanner/data model implementer
 Deadline: before stale provider output handling
 
@@ -160,7 +176,9 @@ Options:
    - Pros: aligns with existing missing-file behavior.
    - Cons: more lifecycle complexity.
 
-Current recommendation: mark missing, use existing GC semantics where possible.
+Accepted decision: mark virtual rows missing first; use existing GC semantics where possible.
+
+Rationale: preserves playlist, annotation, bookmark, and scrobble references if provider output returns.
 
 ## OD-008 - In-tree CUE provider first or plugin first
 
@@ -187,8 +205,8 @@ Current recommendation: in-tree provider implementing the same provider interfac
 
 ## OD-009 - Segment precision unit
 
-Status: open
-Blocks: WI-010, WI-030, WI-080
+Status: accepted
+Blocks: none; unblocks WI-010/WI-030/WI-080 segment precision choices
 Owner: streaming/CUE implementer
 Deadline: before schema migration
 
@@ -206,4 +224,6 @@ Options:
    - Pros: precise for decoded PCM when known.
    - Cons: format-dependent and expensive to calculate.
 
-Current recommendation: nanoseconds plus optional CUE frame75 metadata.
+Accepted decision: nanoseconds plus optional CUE frame75 metadata.
+
+Rationale: gives Go-native durations while retaining CUE source precision metadata for future gapless/sample-accuracy improvements.

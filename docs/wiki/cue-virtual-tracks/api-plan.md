@@ -1,6 +1,6 @@
 # API plan: virtual media segments
 
-Status: draft
+Status: current for WI-010 implementation
 Last updated: 2026-06-18
 
 Sources: [evidence](evidence.md), [architecture](architecture.md)
@@ -148,7 +148,7 @@ type MediaSegmentRepository interface {
     FindByProvider(providerName string, libraryID int, providerKeys []string) ([]MediaSegment, error)
     Delete(mediaFileID string) error
     DeleteByProviderKeys(providerName string, libraryID int, providerKeys []string) error
-    DeleteMissingProviderKeys(providerName string, libraryID int, keepProviderKeys []string) error
+    MarkMissingExceptProviderKeys(providerName string, libraryID int, keepProviderKeys []string) error
 }
 ```
 
@@ -213,7 +213,7 @@ DeleteVirtualMissingByProvider(providerName string, libraryID int, providerKeys 
 FindBySourcePaths(libraryID int, sourcePaths []string) (MediaFiles, error)
 ```
 
-Exact delete-vs-missing behavior depends on [OD-007](open-decisions.md#od-007-virtual-row-deletion-vs-missing-marking).
+Accepted stale-row behavior from [OD-007](open-decisions.md#od-007-virtual-row-deletion-vs-missing-marking): mark virtual rows missing first, then use existing GC semantics where possible.
 
 ## Persistence and migrations
 
@@ -239,9 +239,11 @@ Update `resources/mappings.yaml` only if embedded CUE is imported as a raw tag t
 
 ### Add package/API
 
-Preferred package: `core/media` or `core/stream` subcomponent. Canonical name TBD in [OD-002](open-decisions.md#od-002-locator-package-and-naming).
+Accepted package/name from [OD-002](open-decisions.md#od-002-locator-package-and-naming): `core/media.MediaLocator`.
 
 ```go
+package media
+
 type MediaLocator interface {
     Locate(ctx context.Context, mf *model.MediaFile) (*StreamSource, error)
 }
@@ -306,27 +308,13 @@ type MediaStreamer interface {
 }
 ```
 
-Preferred:
+Accepted constructor shape:
 
 ```go
-type MediaStreamer interface {
-    NewStream(ctx context.Context, mf *model.MediaFile, req Request) (*Stream, error)
-}
+func NewMediaStreamer(ds model.DataStore, locator media.MediaLocator, t ffmpeg.FFmpeg, cache TranscodingCache) MediaStreamer
 ```
 
-Constructor changes:
-
-```go
-func NewMediaStreamer(ds model.DataStore, locator MediaLocator, t ffmpeg.FFmpeg, cache TranscodingCache) MediaStreamer
-```
-
-`NewStream` remains same shape but must call locator internally. If tests show clearer boundaries, change to:
-
-```go
-NewStream(ctx context.Context, source StreamSource, req Request) (*Stream, error)
-```
-
-Do not preserve both forms.
+`NewStream` remains same shape initially and calls locator internally. If implementation proves `StreamSource` should be passed directly, replace this API and migrate all callers; do not preserve both forms.
 
 ### Modify stream cache key
 

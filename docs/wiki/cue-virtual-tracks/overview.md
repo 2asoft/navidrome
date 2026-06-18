@@ -2,7 +2,7 @@
 
 - Proposal Name: cue-virtual-tracks
 - Start Date: 2026-06-18
-- Status: Draft
+- Status: Accepted for WI-010 implementation
 - Owners: agent-maintained plan; implementation owner TBD
 - Reviewers: Navidrome maintainers, scanner/storage maintainers, streaming/transcoding maintainers, plugin-system maintainers
 - Related Work: [evidence](evidence.md), [architecture](architecture.md), [API plan](api-plan.md), [workitems](workitems.md), [open decisions](open-decisions.md), [verification](verification.md)
@@ -141,7 +141,9 @@ Success requires passing workitem tests in [verification](verification.md), incl
 
 ## Unresolved questions
 
-See [open decisions](open-decisions.md). Do not implement workitems blocked by unresolved decisions unless the workitem explicitly states safe assumptions.
+Accepted decisions needed for the first implementation slice are recorded in [open decisions](open-decisions.md): separate segment table, `core/media.MediaLocator`, hide source by default, previous-track pregap assignment, mark-missing lifecycle, nanosecond plus frame75 precision, and no internal API compatibility shims.
+
+Remaining open decisions do not block WI-010. Do not implement later workitems blocked by unresolved decisions unless the workitem explicitly states safe assumptions.
 
 ## Future possibilities
 

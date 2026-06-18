@@ -42,7 +42,7 @@ Done when:
 
 ## WI-001 - RFC/ADR acceptance gate
 
-Status: todo
+Status: done
 Depends on: WI-000
 Primary files: `docs/wiki/cue-virtual-tracks/overview.md`, optional ADR under project convention
 
@@ -50,11 +50,11 @@ Goal: secure decision on core architecture before code changes.
 
 Tasks:
 
-- [ ] Decide whether to write formal ADR under existing project ADR location or keep RFC in wiki.
-- [ ] Resolve [OD-001](open-decisions.md#od-001-segment-storage-shape), [OD-002](open-decisions.md#od-002-locator-package-and-naming), [OD-003](open-decisions.md#od-003-hide-source-track-default), and [OD-004](open-decisions.md#od-004-pregap-policy).
-- [ ] Confirm internal API compatibility policy: no compatibility shims for superseded Go APIs.
-- [ ] Confirm external protocol behavior decisions that block implementation.
-- [ ] Update [architecture](architecture.md) and [API plan](api-plan.md) with accepted decisions.
+- [x] Decide whether to write formal ADR under existing project ADR location or keep RFC in wiki. Decision: wiki RFC is sufficient until maintainers require separate ADR.
+- [x] Resolve [OD-001](open-decisions.md#od-001-segment-storage-shape), [OD-002](open-decisions.md#od-002-locator-package-and-naming), [OD-003](open-decisions.md#od-003-hide-source-track-default), and [OD-004](open-decisions.md#od-004-pregap-policy).
+- [x] Confirm internal API compatibility policy: no compatibility shims for superseded Go APIs.
+- [x] Confirm external protocol behavior decisions that block implementation. Decision: OD-005/OD-006/OD-008 remain open but do not block WI-010.
+- [x] Update [architecture](architecture.md) and [API plan](api-plan.md) with accepted decisions.
 
 Done when:
 
@@ -63,7 +63,7 @@ Done when:
 
 ## WI-010 - Data model and migrations
 
-Status: todo
+Status: todo; ready to implement
 Depends on: WI-001
 Primary files: `model/mediafile.go`, new `model/media_segment*.go`, `model/datastore.go`, `db/migrations/*`, `persistence/*`
 
@@ -208,7 +208,7 @@ Tasks:
 - [ ] Convert provider tracks to model rows using existing metadata mapping where possible.
 - [ ] Persist virtual tracks, segments, dependencies transactionally.
 - [ ] Mark/delete stale virtual rows for provider outputs no longer emitted.
-- [ ] Ensure physical rows can be hidden/skipped based on provider output once [OD-003](open-decisions.md#od-003-hide-source-track-default) is resolved.
+- [ ] Ensure physical rows are hidden/skipped when provider output exists, per accepted [OD-003](open-decisions.md#od-003-hide-source-track-default).
 
 Done when:
 

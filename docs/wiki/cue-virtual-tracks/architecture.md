@@ -1,6 +1,6 @@
 # Architecture: virtual media segments
 
-Status: draft
+Status: current for WI-010 implementation
 Last updated: 2026-06-18
 
 Sources: [evidence](evidence.md), [overview](overview.md)
@@ -30,12 +30,12 @@ Sources: [evidence](evidence.md), [overview](overview.md)
 
 ## Data model
 
-Preferred model:
+Accepted model:
 
 - Keep `media_file` as user-visible track table.
 - Add media kind on `media_file`.
-- Add a segment table keyed by `media_file_id` for virtual rows.
-- Add provider/dependency metadata enough to rescan, remove, and trace virtual rows.
+- Add a separate `media_segment` table keyed by `media_file_id` for virtual rows.
+- Add provider/dependency metadata enough to rescan, mark missing, remove, and trace virtual rows.
 
 Conceptual schema:
 
@@ -73,7 +73,7 @@ create table media_segment_dependency (
 );
 ```
 
-Open naming and table-shape details are tracked in [open decisions](open-decisions.md#od-001-segment-storage-shape).
+Segment storage shape is accepted in [OD-001](open-decisions.md#od-001-segment-storage-shape): use the separate `media_segment` table.
 
 ## Identity
 
@@ -110,7 +110,7 @@ Target flow:
 6. Provider returns virtual track descriptions, dependencies, and warnings.
 7. Scanner converts provider output to `model.MediaFile` + `model.MediaSegment` rows.
 8. Scanner persists physical rows, virtual rows, segment rows, dependencies, albums, artists, tags.
-9. Scanner marks missing/stale virtual rows for provider keys no longer emitted.
+9. Scanner marks missing/stale virtual rows for provider keys no longer emitted; deletion/GC follows existing missing-media semantics where possible.
 
 ## Streaming workflow
 
@@ -177,12 +177,12 @@ Sidecar CUE:
 - Support multiple CUE files per folder and multiple source files per CUE.
 - Missing referenced source file produces warning and skips affected tracks.
 
-Default product assumption until decided:
+Accepted product behavior:
 
 - Hide backing source row when one or more valid virtual tracks are emitted for the same source.
 - Track pregap handling follows common player behavior: `INDEX 00` belongs to previous track.
 
-These assumptions are blocked by [open decisions](open-decisions.md).
+Later API-facing decisions remain tracked in [open decisions](open-decisions.md).
 
 ## Alternatives
 
