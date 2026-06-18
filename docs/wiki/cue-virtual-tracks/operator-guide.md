@@ -33,7 +33,24 @@ When a CUE provider emits virtual tracks for a source audio file, the backing ph
 Operational effect:
 
 - Users see virtual CUE tracks by default, not the long backing album file.
-- Existing references to the backing source row may behave as missing.
+- Existing references to the backing source row may behave as missing until source-reference migration is implemented.
+
+## Embedded CUE support matrix
+
+Fixture-verified:
+
+- FLAC Vorbis-comment `CUESHEET` / `cuesheet`.
+
+Unverified until format-specific fixtures exist:
+
+- MP4 freeform tags.
+- ID3 TXXX frames.
+- ASF attributes.
+- APEv2 tags.
+- Ogg/Opus Vorbis comments.
+- WAV/AIFF ID3 chunks.
+
+Unverified formats should behave as "no CUE provider input found", not as scanner failure. Add a real extractor fixture before claiming support for any additional embedded CUE container/tag mechanism.
 
 ## CUE parsing notes
 
@@ -45,6 +62,8 @@ The in-tree parser supports:
 - `REM GENRE`, `REM DATE`.
 - `INDEX 00`/`INDEX 01` frame-75 times.
 
+If the same source file has both sidecar and embedded CUE text, equivalent sheets are deduplicated by normalized CUE text plus resolved source path set. Distinct sheets are both emitted; this lets a user keep the embedded sheet while adding a custom sidecar sheet intentionally.
+
 Track starts use `INDEX 01`. Pregap (`INDEX 00`) remains assigned to the previous track by ending the previous track at the next `INDEX 01`.
 
 The final track in a file needs source audio duration from metadata. If duration is unavailable, the provider warns and skips the track because bounded playback requires explicit end time.
@@ -53,8 +72,11 @@ The final track in a file needs source audio duration from metadata. If duration
 
 - Plugin virtual-track-provider capability is available for external providers; the in-tree CUE provider remains the default first provider.
 - CUE parser is intentionally small and may not cover every nonstandard CUE extension.
+- HTTP Range/browser scrub seeking is supported for virtual tracks when the transcode cache can materialize the bounded segment output. Browser-facing stream endpoints request seekable output before the initial `<audio>` load, then return `206 Partial Content` with `Accept-Ranges: bytes`. Firefox does not reliably seek generated bounded FLAC streams, so the UI avoids FLAC as a Firefox transcode target and uses Opus/MP3 for virtual FLAC tracks. Request-time Subsonic/native offsets still work by starting bounded FFmpeg at `segmentStart + offset`. If cache is disabled or materialization cannot complete, the response remains honestly non-seekable.
 - Perfect gapless playback is not guaranteed for every client. Segment start/end data is stored so playback can improve without DB redesign.
 - External path behavior for Subsonic real path and M3U export remains an open product decision.
+- External lyrics and media-file embedded artwork for virtual tracks may not resolve exactly like physical files yet. Accepted future behavior is source embedded artwork plus album/folder artwork, and lyrics only when they can be resolved for the specific virtual track.
+- Existing references to hidden source rows are not migrated yet. Accepted future behavior is to replace a source-row reference with all virtual tracks emitted for that source where safe; otherwise the reference becomes missing.
 
 ## Troubleshooting
 

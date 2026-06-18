@@ -387,3 +387,147 @@ Tasks:
 Done when:
 
 - Users can enable/disable and troubleshoot CUE provider without reading source.
+
+## WI-130 - Seekable virtual track playback
+
+Status: done
+Depends on: WI-030, WI-100
+Primary files: `core/stream/*`, `core/ffmpeg/*`, `server/subsonic/*`, UI playback code TBD
+
+Goal: make user-facing scrub/seek behavior explicit and reliable for virtual tracks.
+
+Tasks:
+
+- [x] Resolve [OD-010](open-decisions.md#od-010-http-range-and-browser-scrub-seek-for-virtual-tracks): materialize bounded output where feasible so browser/player scrub can work.
+- [x] Design bounded-output materialization/cache API and rollback path: browser-facing stream endpoints set `stream.Request.RequireSeekable` before initial `<audio>` load; virtual segments materialize through existing transcode cache, with non-cache/unsupported paths retaining honest non-seekable behavior.
+- [x] Add tests distinguishing request-time `timeOffset`/`offset` seek from HTTP `Range` seeking.
+- [x] Add local/browser verification for scrub behavior on virtual tracks.
+- [x] Document exact client behavior and response headers.
+
+Done when:
+
+- Product docs distinguish all seek modes.
+- Virtual track browser/player scrub works for cache-materialized stream paths or intentionally presents no misleading seek affordance.
+- Automated tests cover both supported and unsupported seek behavior.
+
+## WI-140 - External path and playlist export semantics
+
+Status: blocked
+Depends on: WI-090, OD-005, OD-006
+Primary files: `server/subsonic/helpers.go`, `model/mediafile.go`, playlist import/export code
+
+Goal: define and implement virtual-track path behavior outside Navidrome's internal media ID model.
+
+Tasks:
+
+- [ ] Resolve [OD-005](open-decisions.md#od-005-subsonic-real-path-for-virtual-tracks).
+- [ ] Resolve [OD-006](open-decisions.md#od-006-m3u-export-paths-for-virtual-tracks).
+- [ ] Add Subsonic tests for `ReportRealPath` clients and virtual tracks.
+- [ ] Add M3U export tests for virtual tracks.
+- [ ] Add import/re-import tests if a synthetic path or stream URL representation is accepted.
+- [ ] Update operator docs with limitations or accepted behavior.
+
+Done when:
+
+- Subsonic real-path clients get documented non-misleading virtual behavior.
+- M3U export either preserves virtual identity or clearly omits/marks unsupported virtual tracks.
+
+## WI-150 - CUE parser completeness and duplicate policy
+
+Status: in_progress
+Depends on: WI-080
+Primary files: `scanner/cue_provider.go`, CUE fixtures/tests
+
+Goal: decide how far in-tree CUE parsing should go beyond the first supported subset and prevent surprising duplicate output.
+
+Tasks:
+
+- [x] Resolve [OD-011](open-decisions.md#od-011-sidecar-vs-embedded-cue-precedence-and-deduplication): deduplicate equivalent sheets; emit distinct sheets.
+- [ ] Define supported/ignored/warning behavior for `CATALOG`, `CDTEXTFILE`, `FLAGS`, `PREGAP`, `POSTGAP`, `SONGWRITER`, arbitrary `REM`, and multi-file CUE variants.
+- [ ] Add fixture tests for each accepted CUE construct and each explicit warning/ignore case.
+- [x] Add tests for sidecar + embedded CUE on the same source file.
+- [ ] Update operator docs with exact parser support matrix.
+
+Done when:
+
+- Users can predict whether a CUE sheet will parse, warn, or be ignored.
+- Sidecar/embedded duplicates do not silently create surprising duplicate albums/tracks unless explicitly chosen.
+
+## WI-160 - Embedded CUE format matrix
+
+Status: in_progress
+Depends on: WI-060, WI-080
+Primary files: extractor tests/fixtures, `adapters/gotaglib/*`, scanner tests
+
+Goal: verify which container/tag mechanisms actually expose raw `CUESHEET` text to providers.
+
+Tasks:
+
+- [x] Add fixture or generated test for FLAC Vorbis-comment `CUESHEET` (done by current fixture; keep as baseline).
+- [ ] Add or reject fixtures for MP4 freeform atom, ID3 TXXX, ASF attribute, APEv2, Ogg/Opus Vorbis comment, WAV/AIFF ID3 chunk.
+- [x] Document format-by-format status: supported, unsupported, or unverified.
+- [ ] Ensure unsupported embedded formats fail as absence of virtual tracks, not scanner errors.
+
+Done when:
+
+- Embedded CUE support is stated by actual extractor/container fixture, not by assumption.
+
+## WI-170 - Virtual track artwork and lyrics semantics
+
+Status: todo
+Depends on: WI-020, WI-090
+Primary files: `core/artwork/*`, `core/lyrics/*`, API artwork/lyrics tests
+
+Goal: decide and implement source/segment-aware behavior for artwork and lyrics associated with virtual tracks.
+
+Tasks:
+
+- [x] Resolve [OD-012](open-decisions.md#od-012-artwork-and-lyrics-resolution-for-virtual-tracks): support album/folder and source embedded artwork; support lyrics only when track-specific.
+- [ ] Verify album/folder artwork behavior for sidecar and embedded CUE fixtures.
+- [ ] Implement media-file embedded artwork source lookup through source-aware locator/repository path.
+- [ ] Implement or document track-specific-only lyrics lookup; do not apply whole-source lyrics to every virtual track.
+- [ ] Add tests for album art, media-file art fallback, embedded lyrics, external `.lrc`/`.txt`, and plugin lyrics against virtual tracks.
+- [ ] Document limitations.
+
+Done when:
+
+- Artwork and lyrics for virtual tracks are either supported with source-aware tests or explicitly documented as unsupported.
+
+## WI-180 - Source-row reference migration or UX
+
+Status: todo
+Depends on: WI-050, OD-003
+Primary files: scanner source hiding, playlists/bookmarks/shares/annotations tests, UI/native API TBD
+
+Goal: avoid surprising users when an existing full-file source row becomes hidden/missing after CUE virtual tracks are emitted.
+
+Tasks:
+
+- [x] Resolve [OD-013](open-decisions.md#od-013-existing-source-row-references-after-source-hiding): migrate source references to all emitted virtual tracks where safe; otherwise missing. Never keep original direct-ID playback.
+- [ ] Audit bookmarks, playlists, shares, play queues, annotations, and scrobbles that point at backing source rows.
+- [ ] Design migration service that can replace one source reference with an ordered virtual-track span per reference type.
+- [ ] Add tests for source-row references before and after CUE discovery.
+- [ ] Document behavior and migration limits.
+
+Done when:
+
+- Existing references to a source file do not fail silently without documented/product-approved behavior.
+
+## WI-190 - Local acceptance suite for virtual media
+
+Status: todo
+Depends on: WI-090, WI-100, WI-130, WI-140, WI-150, WI-160, WI-170, WI-180 as applicable
+Primary files: test fixtures, e2e/local scripts or automated integration tests
+
+Goal: make local functional verification repeatable instead of ad hoc.
+
+Tasks:
+
+- [ ] Promote local verification script or equivalent checks into committed automated/e2e coverage where practical.
+- [ ] Cover scan, DB state, search, album browse, artist browse, `getSong`, stream, request-time seek, HTTP Range behavior, download, playlist, bookmark, star/rate/scrobble.
+- [ ] Include sidecar-only, embedded-only, sidecar+embedded, changed CUE, removed CUE, missing source, and malformed CUE fixtures.
+- [ ] Keep [verification retrospective](verification-retrospective.md) checklist synchronized with this suite.
+
+Done when:
+
+- A single documented command verifies the virtual-media user contract end to end.

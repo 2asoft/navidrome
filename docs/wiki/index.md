@@ -18,3 +18,4 @@ Last updated: 2026-06-18
 - [Open decisions](cue-virtual-tracks/open-decisions.md) - accepted blocking decisions plus remaining later decisions. Status: current.
 - [Verification](cue-virtual-tracks/verification.md) - required tests and validation commands by workitem. Status: current.
 - [Operator guide](cue-virtual-tracks/operator-guide.md) - user-visible CUE behavior, limits, troubleshooting, and release-note draft. Status: current.
+- [Verification retrospective](cue-virtual-tracks/verification-retrospective.md) - local fixture findings and future checklist. Status: current.

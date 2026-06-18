@@ -3,6 +3,7 @@ package gotaglib
 import (
 	"io/fs"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/djherbis/times"
@@ -95,6 +96,23 @@ var _ = Describe("Extractor", func() {
 
 	BeforeEach(func() {
 		e = &extractor{fs: os.DirFS(".")}
+	})
+
+	Describe("CUESHEET", func() {
+		It("preserves embedded CUESHEET as raw metadata", func() {
+			path := "tests/fixtures/cue/sample-embedded.flac"
+			mds, err := e.Parse(path)
+			Expect(err).ToNot(HaveOccurred())
+
+			info, ok := mds[path]
+			Expect(ok).To(BeTrue())
+
+			md := metadata.New(path, info)
+			cue := md.RawStrings(model.TagName("cuesheet"))
+			Expect(cue).To(HaveLen(1))
+			Expect(cue[0]).To(ContainSubstring("TITLE \"Navidrome CUE Fixture\""))
+			Expect(strings.Count(cue[0], "TRACK ")).To(Equal(3))
+		})
 	})
 
 	Describe("ReplayGain", func() {

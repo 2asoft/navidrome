@@ -287,12 +287,13 @@ Plan:
 
 ```go
 type Request struct {
-    Format     string
-    BitRate    int
-    SampleRate int
-    BitDepth   int
-    Channels   int
-    Seek       time.Duration
+    Format          string
+    BitRate         int
+    SampleRate      int
+    BitDepth        int
+    Channels        int
+    Seek            time.Duration
+    RequireSeekable bool
 }
 ```
 
@@ -327,6 +328,21 @@ Add:
 - segment start
 - segment end
 - seek relative to segment
+
+### Seekable virtual stream output
+
+Tracked by [WI-130](workitems.md#wi-130---seekable-virtual-track-playback) and [OD-010](open-decisions.md#od-010-http-range-and-browser-scrub-seek-for-virtual-tracks).
+
+Accepted API addition:
+
+```go
+type Request struct {
+    // existing fields
+    RequireSeekable bool
+}
+```
+
+Browser-facing stream handlers set `RequireSeekable` up front so the initial `<audio>` resource is seekable before the user drags the UI slider. For virtual segments, the streamer drains/materializes bounded FFmpeg output into the existing transcode cache, then reopens the completed cache entry as an `io.ReadSeeker` so `http.ServeContent` can return `206 Partial Content`. Non-browser/download paths can keep live streaming. If cache is disabled or materialization cannot complete, the stream path must keep honest non-seekable behavior instead of advertising byte ranges.
 
 ## FFmpeg API
 
@@ -526,6 +542,46 @@ const (
 ```
 
 No CUE-specific fields should be added to `model.MediaFile`.
+
+Future parser/precedence changes are tracked by [WI-150](workitems.md#wi-150---cue-parser-completeness-and-duplicate-policy) and [OD-011](open-decisions.md#od-011-sidecar-vs-embedded-cue-precedence-and-deduplication). Do not add new parser-visible behavior without a fixture and support-matrix documentation update.
+
+## Future external path APIs
+
+Tracked by [WI-140](workitems.md#wi-140---external-path-and-playlist-export-semantics), [OD-005](open-decisions.md#od-005-subsonic-real-path-for-virtual-tracks), and [OD-006](open-decisions.md#od-006-m3u-export-paths-for-virtual-tracks).
+
+Potential API additions:
+
+```go
+type VirtualPathMode string
+
+const (
+    VirtualPathSynthetic VirtualPathMode = "synthetic"
+    VirtualPathStreamURL  VirtualPathMode = "stream_url"
+    VirtualPathEmpty      VirtualPathMode = "empty"
+)
+
+type VirtualPathResolver interface {
+    SubsonicPath(ctx context.Context, mf model.MediaFile, reportRealPath bool) (string, error)
+    PlaylistPath(ctx context.Context, mf model.MediaFile, mode VirtualPathMode) (string, error)
+}
+```
+
+Do not report source physical paths for virtual tracks unless OD-005 explicitly accepts that misleading behavior.
+
+## Future artwork and lyrics APIs
+
+Tracked by [WI-170](workitems.md#wi-170---virtual-track-artwork-and-lyrics-semantics) and [OD-012](open-decisions.md#od-012-artwork-and-lyrics-resolution-for-virtual-tracks).
+
+Potential API additions:
+
+```go
+type MediaMetadataLocator interface {
+    ArtworkSource(ctx context.Context, mf model.MediaFile) (*media.StreamSource, error)
+    LyricsSource(ctx context.Context, mf model.MediaFile) (*media.StreamSource, error)
+}
+```
+
+or extend `MediaLocator` if content and metadata source resolution intentionally share policy. Do not silently use virtual `MediaFile.AbsolutePath()` for source-adjacent sidecars unless OD-012 accepts that behavior.
 
 ## Callers to migrate
 

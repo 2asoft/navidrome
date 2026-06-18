@@ -21,3 +21,4 @@ No backwards-compatibility mandate applies to superseded internal repo APIs duri
 - [Workitems](docs/wiki/cue-virtual-tracks/workitems.md)
 - [Open decisions](docs/wiki/cue-virtual-tracks/open-decisions.md)
 - [Verification](docs/wiki/cue-virtual-tracks/verification.md)
+- [Verification retrospective](docs/wiki/cue-virtual-tracks/verification-retrospective.md)

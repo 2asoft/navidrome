@@ -229,3 +229,112 @@ Options:
 Accepted decision: nanoseconds plus optional CUE frame75 metadata.
 
 Rationale: gives Go-native durations while retaining CUE source precision metadata for future gapless/sample-accuracy improvements.
+
+## OD-010 - HTTP Range and browser scrub seek for virtual tracks
+
+Status: accepted
+Blocks: none; unblocks WI-130
+Owner: playback/streaming implementer
+Deadline: before claiming interactive seek support
+
+Question: how should virtual tracks support user-initiated scrub/seek beyond request-time `timeOffset`/`offset`?
+
+Options:
+
+1. Materialize bounded segment output into a seekable cache file and serve with `http.ServeContent`.
+   - Pros: normal HTTP Range behavior; works with browser/player scrubbing.
+   - Cons: disk/cache cost and first-request latency.
+2. UI/protocol reload with offset parameter.
+   - Pros: avoids byte-range complexity.
+   - Cons: client-specific and less seamless; not generic HTTP Range.
+3. Leave virtual tracks non-seekable for Range clients and advertise no ranges.
+   - Pros: simple and honest.
+   - Cons: poor user scrub experience.
+
+Accepted decision: browser/player scrub seek should work for virtual tracks. Implement seekable HTTP Range behavior by generating/materializing bounded virtual-track output where feasible; if a specific format/client path cannot support seekable output, keep honest non-seekable headers for that path until supported.
+
+Rationale: interactive seek is core user-visible playback behavior. Request-time offsets alone are insufficient.
+
+## OD-011 - Sidecar vs embedded CUE precedence and deduplication
+
+Status: accepted
+Blocks: none; unblocks WI-150
+Owner: scanner/CUE implementer
+Deadline: before sidecar+embedded behavior is documented as final
+
+Question: when one source has both sidecar `.cue` and embedded `CUESHEET`, should Navidrome emit both, prefer one, or deduplicate equivalent outputs?
+
+Options:
+
+1. Sidecar takes precedence over embedded.
+   - Pros: user-editable files override embedded metadata.
+   - Cons: embedded-only fixes hidden when stale sidecar exists.
+2. Embedded takes precedence over sidecar.
+   - Pros: source file is self-contained.
+   - Cons: sidecar edits ignored.
+3. Emit both.
+   - Pros: transparent current behavior.
+   - Cons: duplicate albums/tracks are surprising.
+4. Deduplicate equivalent sheets and warn on conflicts.
+   - Pros: avoids duplicates while surfacing ambiguity.
+   - Cons: requires equivalence/conflict logic.
+
+Accepted decision: deduplicate equivalent sidecar and embedded CUE sheets by a simple normalized checksum/equivalent mechanism. If sheets differ, emit both outputs even if that creates duplicate-looking tracks.
+
+Rationale: duplicate identical sheets are noise, but distinct sidecar and embedded sheets can intentionally represent different human-authored views of the same source.
+
+## OD-012 - Artwork and lyrics resolution for virtual tracks
+
+Status: accepted
+Blocks: none; unblocks WI-170
+Owner: artwork/lyrics implementer
+Deadline: before claiming artwork/lyrics parity for virtual tracks
+
+Question: should virtual tracks resolve artwork and lyrics from virtual paths, source paths, album folders, CUE metadata, plugins, or a combination?
+
+Options:
+
+1. Album/folder fallback only; no media-file/source-specific virtual behavior.
+   - Pros: simple and mostly works for album art.
+   - Cons: embedded source art and source-adjacent lyrics may be missed.
+2. Resolve source-file embedded artwork/lyrics through `MediaLocator`.
+   - Pros: matches backing audio file metadata.
+   - Cons: may show source-wide art/lyrics for each virtual track.
+3. Provider-supplied per-virtual-track artwork/lyrics metadata.
+   - Pros: precise and extensible.
+   - Cons: new provider/API surface.
+4. Hybrid: album fallback plus source embedded metadata, external sidecars only by explicit accepted rule.
+   - Pros: pragmatic.
+   - Cons: more behavior to document.
+
+Accepted decision: support both album/folder artwork and source embedded artwork for virtual tracks, with a clear fixed precedence and brief code comment at the precedence point. Support both normal lyrics paths and source-aware lyrics only when lyrics can be resolved for the specific virtual track; do not apply whole-source lyrics to every virtual track.
+
+Rationale: artwork is often source-wide and safe to inherit; lyrics must remain track-specific.
+
+## OD-013 - Existing source-row references after source hiding
+
+Status: accepted
+Blocks: none; unblocks WI-180
+Owner: product/scanner implementer
+Deadline: before source hiding is considered complete UX
+
+Question: what should happen to user references that point to a physical source row later hidden because CUE virtual tracks are emitted?
+
+Options:
+
+1. Leave source row references missing.
+   - Pros: simple and preserves historical identity.
+   - Cons: bookmarks/playlists/shares can appear broken.
+2. Keep hidden source playable through direct references but omit from browse/search.
+   - Pros: old references keep working.
+   - Cons: missing flag no longer means unavailable; more policy complexity.
+3. Migrate source references to first virtual track or all virtual tracks.
+   - Pros: references remain user-visible.
+   - Cons: ambiguous and potentially wrong.
+4. Notify/user-action migration.
+   - Pros: avoids silent choices.
+   - Cons: requires UI/product work.
+
+Accepted decision: migrate existing references to virtual tracks where possible by replacing one backing-source reference with all virtual tracks emitted for that source at the same list position/order. If a reference type cannot be migrated safely, let it become missing. Do not keep hidden source rows playable by original direct ID.
+
+Rationale: after CUE virtualization the original source track no longer exists as a user-facing track; direct playback by old source ID is misleading.

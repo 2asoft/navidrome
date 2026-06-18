@@ -526,3 +526,149 @@ Pages touched:
 Unresolved:
 
 - OD-005 Subsonic real path and OD-006 M3U export paths remain open product decisions.
+
+## [2026-06-18] verification | local CUE fixture functional pass
+
+Changed:
+
+- Verified local `just up` scan against `music/sample.flac`, `music/sample.cue`, and `music/sample-embedded.flac`.
+- Fixed scanner marking current virtual rows missing when they are absent from the physical filesystem.
+- Fixed CUE album artist mapping so per-track `PERFORMER` does not split one CUE album into multiple album artists.
+- Fixed virtual segment persistence to update media-file participant join rows, keeping album/track artists browsable after stats refresh.
+- Fixed virtual track-number mapping from provider tags.
+- Added [verification retrospective](cue-virtual-tracks/verification-retrospective.md) to capture issue class and future checklist.
+
+Verification:
+
+- Local API verification passed for scan, DB state, search, album browse, artist browse, `getSong`, stream, seek, download, playlist, bookmark, star, rating, and scrobble.
+- `go test -tags netgo,sqlite_fts5 ./...` passed.
+
+Pages touched:
+
+- [log](log.md)
+- [verification retrospective](cue-virtual-tracks/verification-retrospective.md)
+- [wiki index](index.md)
+
+Unresolved:
+
+- OD-005 Subsonic real path and OD-006 M3U export paths remain open product decisions.
+
+## [2026-06-18] verification | clarify remaining user-visible support gaps
+
+Changed:
+
+- Documented HTTP Range/browser scrub seeking as not supported for virtual tracks; request-time offsets remain supported.
+- Added explicit remaining user-facing limitations to the verification retrospective.
+- Updated operator guide known limitations for seek, artwork, and lyrics path behavior.
+
+Pages touched:
+
+- [operator guide](cue-virtual-tracks/operator-guide.md)
+- [verification retrospective](cue-virtual-tracks/verification-retrospective.md)
+
+Unresolved:
+
+- OD-005 Subsonic real path and OD-006 M3U export paths remain open product decisions.
+
+## [2026-06-18] planning | add follow-up workitems for user-visible gaps
+
+Changed:
+
+- Added WI-130 through WI-190 for seekability, external paths/playlists, parser completeness, embedded format matrix, artwork/lyrics, source-row references, and local acceptance suite.
+- Added OD-010 through OD-013 for seek, duplicate policy, artwork/lyrics resolution, and source-row reference behavior.
+- Updated API and verification plans with future API surfaces and acceptance evidence.
+- Linked verification retrospective from top-level plan.
+
+Pages touched:
+
+- [workitems](cue-virtual-tracks/workitems.md)
+- [open decisions](cue-virtual-tracks/open-decisions.md)
+- [API plan](cue-virtual-tracks/api-plan.md)
+- [verification](cue-virtual-tracks/verification.md)
+- [plan entry point](../../plan.md)
+
+Unresolved:
+
+- WI-130 through WI-190 remain todo/blocked as listed.
+
+## [2026-06-18] planning+implementation | accept follow-up decisions and deduplicate equivalent CUE sheets
+
+Accepted:
+
+- OD-010: virtual tracks should support browser/player scrub seek by materializing bounded output where feasible.
+- OD-011: equivalent sidecar+embedded CUE sheets deduplicate; distinct sheets both emit.
+- OD-012: virtual artwork uses album/folder and source embedded artwork; lyrics must be track-specific.
+- OD-013: migrate backing-source references to emitted virtual track spans where safe; otherwise missing; no original direct-ID playback.
+
+Implemented now:
+
+- CUE provider deduplicates equivalent sidecar+embedded outputs by normalized CUE text checksum plus resolved source path set.
+- Added tests for equivalent dedup and distinct-sheet coexistence.
+- Documented embedded CUE support matrix baseline.
+
+Deferred as separate work:
+
+- Seekable bounded-output materialization/cache design and implementation.
+- Source-reference migration service across playlists, bookmarks, shares, play queues, annotations, and scrobbles.
+- Source-aware media-file artwork and track-specific lyric resolution.
+
+## [2026-06-18] implementation | make virtual track Range seekable through cache materialization
+
+Changed:
+
+- Added `stream.Request.RequireSeekable`.
+- Subsonic/public stream handlers set `RequireSeekable` for HTTP `Range` requests.
+- Virtual segment transcodes with `RequireSeekable` drain bounded FFmpeg output into the existing transcode cache, then reopen the completed cache entry as a seekable stream for `http.ServeContent`.
+- Added core stream regression covering `206 Partial Content` for a virtual segment Range request.
+- Updated WI-130/API/operator/verification docs.
+
+Remaining:
+
+- Browser/manual UI acceptance still needs local verification against the actual web player.
+
+## [2026-06-18] debugging | fix UI seek snapback for virtual tracks
+
+Observed:
+
+- The UI loaded virtual tracks through `getTranscodeStream` as an initial non-seekable audio resource.
+- Setting `audio.currentTime` by dragging the slider snapped back because the media element did not have a usable seekable range.
+
+Changed:
+
+- Browser-facing stream endpoints now request seekable output up front, not only after a `Range` header appears.
+- `getTranscodeStream`, Subsonic `stream`, and public share stream pass `RequireSeekable` for playback paths so virtual segments materialize into cache before serving to `<audio>`.
+- Added e2e assertions that stream requests set `RequireSeekable`.
+
+Verified:
+
+- Local UI at `http://localhost:4533` with CUE fixture playback.
+- `getTranscodeStream` response: `206`, `Accept-Ranges: bytes`, `Content-Range` present.
+- Programmatic equivalent of slider seek while playing moved `audio.currentTime` to target and continued from there.
+- Paused seek followed by resume kept the target position.
+
+## [2026-06-18] debugging | Firefox virtual FLAC seek behavior
+
+Observed:
+
+- Chrome can seek cache-materialized bounded FLAC virtual tracks once the stream is served as `206` with byte ranges.
+- Firefox still fails UI seek with generated/bounded FLAC even though it reports FLAC playback support.
+
+Changed:
+
+- Virtual segments are no longer considered direct-playable by the transcode decision path. They must go through a transcode profile because the user-facing track is a bounded segment, not the source file.
+- Firefox UI browser profile keeps physical FLAC direct play available, but excludes FLAC as a transcode target. Virtual CUE FLAC therefore uses Opus when available, otherwise MP3, avoiding Firefox's generated-FLAC seek problem.
+
+Verification:
+
+- Added backend decider regression: virtual segment with matching FLAC direct-play profile still transcodes.
+- Added UI browser-profile regressions for Firefox: FLAC remains direct-play-capable but is excluded from transcoding profiles.
+
+## [2026-06-18] maintenance | cleanup after seek fixes
+
+Changed:
+
+- Deleted local rewrite backup branches after autosquash cleanup.
+- Marked WI-130 done now that browser-facing seek is implemented, tested, and documented.
+- Clarified Firefox behavior: avoid generated bounded FLAC for virtual tracks by excluding FLAC as a Firefox transcode target while preserving physical FLAC direct play.
+
+Remaining work continues in WI-140, WI-150, WI-160, WI-170, WI-180, and WI-190.

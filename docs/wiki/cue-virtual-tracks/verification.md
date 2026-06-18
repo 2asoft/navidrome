@@ -292,3 +292,70 @@ Manual or e2e fixture scenario:
 5. Subsonic stream plays only selected segment.
 6. Playlist stores virtual track and survives rescan after title edit.
 7. Malformed cue logs warning and does not abort scan.
+
+## WI-130 seekable playback verification
+
+Tests/evidence required:
+
+- Request-time `timeOffset`/`offset` seek still returns bounded segment audio from `segmentStart + offset`.
+- HTTP `Range` behavior is explicitly tested for virtual tracks.
+- If Range seek remains unsupported for a fallback path, response headers and UI behavior must not imply it is supported.
+- Seekable cache/materialization is implemented for virtual segment Range requests; verify `Accept-Ranges`, `206 Partial Content`, duration, and no audio outside segment bounds.
+
+Likely commands:
+
+```bash
+go test ./core/stream ./server/subsonic ./server/e2e
+```
+
+## WI-140 external path and playlist verification
+
+Tests/evidence required:
+
+- Subsonic `ReportRealPath` virtual-track behavior matches OD-005.
+- M3U export virtual-track representation matches OD-006.
+- Re-import behavior is covered if exported representation is intended to be importable.
+- Source physical path is not reported as the virtual track unless explicitly accepted.
+
+## WI-150 parser completeness and duplicate-policy verification
+
+Fixtures/evidence required:
+
+- Sidecar-only, embedded-only, and sidecar+embedded for same source.
+- One fixture for each newly supported CUE construct.
+- One warning/ignore assertion for each explicitly unsupported CUE construct.
+- Duplicate/precedence behavior matches OD-011.
+
+## WI-160 embedded format matrix verification
+
+Fixtures/evidence required:
+
+- FLAC Vorbis-comment `CUESHEET` baseline.
+- MP4 freeform atom, ID3 TXXX, ASF attribute, APEv2, Ogg/Opus Vorbis comment, WAV/AIFF ID3 chunk: each marked supported by fixture or explicitly unsupported/unverified.
+- Unsupported formats produce absence of virtual tracks, not scanner failure.
+
+## WI-170 artwork and lyrics verification
+
+Tests/evidence required:
+
+- Album/folder artwork for virtual tracks.
+- Media-file embedded artwork behavior according to OD-012.
+- Embedded lyrics behavior for virtual tracks.
+- External `.lrc`/`.txt` behavior for virtual tracks.
+- Plugin lyrics behavior for virtual tracks.
+
+## WI-180 source-row reference verification
+
+Tests/evidence required:
+
+- Existing playlist/bookmark/share/play queue/annotation pointing to source physical row before CUE discovery.
+- Behavior after source row is hidden by virtual provider output.
+- Any migration/hidden-source-playback behavior matches OD-013.
+
+## WI-190 local acceptance suite verification
+
+Required evidence:
+
+- One documented command/script verifies the end-to-end virtual media contract.
+- Suite covers scanner, DB state, search, browse, stream, seek modes, download, playlist, bookmark, star/rating, and scrobble.
+- Suite includes changed/removed/malformed provider inputs.
