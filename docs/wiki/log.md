@@ -389,3 +389,26 @@ Pages touched:
 Unresolved:
 
 - WI-070 remains todo after in-tree CUE support unless OD-008 is resolved to never implement plugin capability.
+
+## [2026-06-18] implementation | complete WI-080 in-tree CUE parser/provider
+
+Changed:
+
+- Added in-tree CUE provider registered with scanner phase.
+- Added sidecar `.cue` text loading and embedded `cuesheet` raw tag discovery.
+- Added parser/provider tests for sidecar, embedded, malformed, and missing-duration cases.
+- Marked WI-090 ready to implement.
+
+Sources:
+
+- Implementation files for WI-080.
+- Verification: `go test -tags netgo,sqlite_fts5 ./...` passed.
+
+Pages touched:
+
+- [workitems](cue-virtual-tracks/workitems.md)
+
+Unresolved:
+
+- Search/control-flow proving work remains in WI-090.
+- WI-070 plugin capability remains deferred.

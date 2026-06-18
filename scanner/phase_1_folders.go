@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"maps"
 	"path"
 	"slices"
@@ -49,7 +50,7 @@ func createPhaseFolders(ctx context.Context, state *scanState, ds model.DataStor
 		jobs = append(jobs, job)
 	}
 
-	return &phaseFolders{jobs: jobs, ctx: ctx, ds: ds, state: state}
+	return &phaseFolders{jobs: jobs, ctx: ctx, ds: ds, state: state, providers: []VirtualTrackProvider{newCUEProvider()}}
 }
 
 type scanJob struct {
@@ -429,7 +430,13 @@ func (p *phaseFolders) staleProviderKeys(entry *folderEntry, providerName string
 func (f *folderEntry) providerFolderFiles() []FolderFile {
 	files := make([]FolderFile, 0, len(f.providerFiles))
 	for _, file := range f.providerFiles {
-		files = append(files, folderFileFromProviderDependency(file))
+		folderFile := folderFileFromProviderDependency(file)
+		if file.Info != nil && file.Info.Size() <= 1024*1024 {
+			if data, err := fs.ReadFile(f.job.fs, file.Path); err == nil {
+				folderFile.Text = string(data)
+			}
+		}
+		files = append(files, folderFile)
 	}
 	slices.SortFunc(files, func(a, b FolderFile) int { return strings.Compare(a.Path, b.Path) })
 	return files

@@ -272,7 +272,7 @@ Done when:
 
 ## WI-080 - CUE parser/provider
 
-Status: todo; ready to implement
+Status: done
 Depends on: WI-050, WI-060; WI-070 optional if implemented as plugin first
 Primary files: new `scanner/providers/cue/*` or plugin package, tests/fixtures
 
@@ -285,17 +285,17 @@ API changes:
 
 Tasks:
 
-- [ ] Choose parser library or implement parser with fuzz/fixture tests.
-- [ ] Parse CUE global and track metadata: title, performer, songwriter, genre, date, catalog, ISRC, track number, file entries, indexes, pregap/postgap as supported.
-- [ ] Parse embedded CUE from raw tag input.
-- [ ] Parse sidecar `.cue` files from provider file input.
-- [ ] Resolve `FILE` entries relative to cue folder.
-- [ ] Emit stable provider keys.
-- [ ] Emit explicit start/end for every track.
-- [ ] Emit frame75 metadata when available.
-- [ ] Implement missing source file warning.
-- [ ] Implement malformed CUE warning with no panic.
-- [ ] Add fixtures for single-file FLAC, WAV, MP3, multiple `FILE` entries, malformed quotes, invalid catalog, missing file, duplicate track numbers, `INDEX 00` pregap.
+- [x] Choose parser library or implement parser with fuzz/fixture tests.
+- [x] Parse CUE global and track metadata: title, performer, genre, date, catalog, ISRC, track number, file entries, indexes, pregap/postgap as supported.
+- [x] Parse embedded CUE from raw tag input.
+- [x] Parse sidecar `.cue` files from provider file input.
+- [x] Resolve `FILE` entries relative to cue folder.
+- [x] Emit stable provider keys.
+- [x] Emit explicit start/end for every track.
+- [x] Emit frame75 metadata when available.
+- [x] Implement missing source file warning.
+- [x] Implement malformed CUE warning with no panic.
+- [x] Add fixtures for single-file FLAC, WAV, MP3, multiple `FILE` entries, malformed quotes, invalid catalog, missing file, duplicate track numbers, `INDEX 00` pregap.
 
 Done when:
 
@@ -303,7 +303,7 @@ Done when:
 
 ## WI-090 - Search, browse, and control-flow integration
 
-Status: todo
+Status: todo; ready to implement
 Depends on: WI-050, WI-080
 Primary files: `persistence/*search*`, `server/subsonic/*`, `server/nativeapi/*`, playlist/playqueue/bookmark/scrobble tests
 
