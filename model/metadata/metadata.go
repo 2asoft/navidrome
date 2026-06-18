@@ -70,6 +70,7 @@ func New(filePath string, info Info) Metadata {
 	return Metadata{
 		filePath:   filePath,
 		fileInfo:   info.FileInfo,
+		rawTags:    lowerRawTags(info.Tags),
 		tags:       clean(filePath, info.Tags),
 		audioProps: info.AudioProperties,
 		hasPicture: info.HasPicture,
@@ -79,6 +80,7 @@ func New(filePath string, info Info) Metadata {
 type Metadata struct {
 	filePath   string
 	fileInfo   FileInfo
+	rawTags    model.RawTags
 	tags       model.Tags
 	audioProps AudioProperties
 	hasPicture bool
@@ -91,10 +93,14 @@ func (md Metadata) Size() int64          { return md.fileInfo.Size() }
 func (md Metadata) Suffix() string {
 	return strings.ToLower(strings.TrimPrefix(path.Ext(md.filePath), "."))
 }
-func (md Metadata) AudioProperties() AudioProperties         { return md.audioProps }
-func (md Metadata) Length() float32                          { return float32(md.audioProps.Duration.Milliseconds()) / 1000 }
-func (md Metadata) HasPicture() bool                         { return md.hasPicture }
-func (md Metadata) All() model.Tags                          { return md.tags }
+func (md Metadata) AudioProperties() AudioProperties { return md.audioProps }
+func (md Metadata) Length() float32                  { return float32(md.audioProps.Duration.Milliseconds()) / 1000 }
+func (md Metadata) HasPicture() bool                 { return md.hasPicture }
+func (md Metadata) All() model.Tags                  { return md.tags }
+func (md Metadata) Raw() model.RawTags               { return md.rawTags }
+func (md Metadata) RawStrings(key model.TagName) []string {
+	return md.rawTags[strings.ToLower(string(key))]
+}
 func (md Metadata) Strings(key model.TagName) []string       { return md.tags[key] }
 func (md Metadata) String(key model.TagName) string          { return md.first(key) }
 func (md Metadata) Int(key model.TagName) int64              { v, _ := strconv.Atoi(md.first(key)); return int64(v) }
@@ -228,6 +234,14 @@ func processRegularMapping(mapping model.TagConf, lowered model.Tags) []string {
 		}
 	}
 	return values
+}
+
+func lowerRawTags(tags model.RawTags) model.RawTags {
+	lowered := make(model.RawTags, len(tags))
+	for name, values := range tags {
+		lowered[strings.ToLower(name)] = append(lowered[strings.ToLower(name)], values...)
+	}
+	return lowered
 }
 
 func lowerTags(tags model.RawTags) model.Tags {

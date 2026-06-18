@@ -312,3 +312,42 @@ Pages touched:
 Unresolved:
 
 - WI-060 raw embedded tag input is next.
+
+## [2026-06-18] implementation | start WI-060 embedded raw tag provider input
+
+Changed:
+
+- Marked WI-060 in progress before metadata raw tag changes.
+
+Sources:
+
+- Verified WI-050 commit `80030fe9`.
+
+Pages touched:
+
+- [workitems](cue-virtual-tracks/workitems.md)
+
+Unresolved:
+
+- Need preserve provider-declared raw tags for embedded CUE input without storing them as normal mapped tags.
+
+## [2026-06-18] implementation | complete WI-060 embedded raw tag provider input
+
+Changed:
+
+- Added raw tag side-channel to metadata.
+- Passed metadata, including raw tags, into scanner virtual provider discovery requests.
+- Marked WI-070 ready to implement.
+
+Sources:
+
+- Implementation files for WI-060.
+- Verification: `go test -tags netgo,sqlite_fts5 ./...` passed.
+
+Pages touched:
+
+- [workitems](cue-virtual-tracks/workitems.md)
+
+Unresolved:
+
+- WI-070 plugin capability path remains optional for initial in-tree CUE provider but is next in the current plan sequence.

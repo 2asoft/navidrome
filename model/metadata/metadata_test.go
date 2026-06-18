@@ -74,6 +74,19 @@ var _ = Describe("Metadata", func() {
 
 			})
 
+			It("preserves raw tags without adding unmapped tags to cleaned tags", func() {
+				cuesheet := strings.Repeat("FILE \"album.flac\" WAVE\n", 400)
+				props.Tags = model.RawTags{
+					"CUESHEET": {cuesheet},
+					"Title":    {"Track Title"},
+				}
+				md = metadata.New(filePath, props)
+
+				Expect(md.RawStrings(model.TagName("cuesheet"))).To(Equal([]string{cuesheet}))
+				Expect(md.All()).To(HaveKey(model.TagTitle))
+				Expect(md.All()).ToNot(HaveKey(model.TagName("cuesheet")))
+			})
+
 			It("should clean the tags map correctly", func() {
 				const unknownTag = "UNKNOWN_TAG"
 				props.Tags = model.RawTags{

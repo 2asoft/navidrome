@@ -5,23 +5,32 @@ import (
 	"time"
 
 	"github.com/navidrome/navidrome/model"
+	"github.com/navidrome/navidrome/model/metadata"
 	"github.com/navidrome/navidrome/tests"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )
+
+type rawTagFileInfo struct{ fakeFileInfo }
+
+func (f rawTagFileInfo) BirthTime() time.Time { return f.ModTime() }
 
 type fakeVirtualProvider struct {
 	name     string
 	version  string
 	response *DiscoverResponse
 	err      error
+	request  *DiscoverRequest
 }
 
 func (p fakeVirtualProvider) Name() string                 { return p.name }
 func (p fakeVirtualProvider) Version() string              { return p.version }
 func (p fakeVirtualProvider) FileExtensions() []string     { return []string{".cue"} }
 func (p fakeVirtualProvider) RawTagNames() []model.TagName { return nil }
-func (p fakeVirtualProvider) Discover(context.Context, DiscoverRequest) (*DiscoverResponse, error) {
+func (p fakeVirtualProvider) Discover(_ context.Context, req DiscoverRequest) (*DiscoverResponse, error) {
+	if p.request != nil {
+		*p.request = req
+	}
 	return p.response, p.err
 }
 
@@ -62,6 +71,21 @@ func (r *fakeSegmentRepo) MarkMissingProviderKeys(providerName string, _ int, pr
 func (r *fakeSegmentRepo) MarkMissingExceptProviderKeys(string, int, []string) error { return nil }
 
 var _ = Describe("virtual track provider discovery", func() {
+	It("passes raw audio tags to providers", func() {
+		captured := DiscoverRequest{}
+		phase := &phaseFolders{ctx: context.Background(), ds: &tests.MockDataStore{MockedMediaSegmentDependency: fakeSegmentDependencyRepo{}}, state: &scanState{}, providers: []VirtualTrackProvider{fakeVirtualProvider{name: "fake", version: "v1", request: &captured, response: &DiscoverResponse{}}}}
+		entry := newFolderEntry(&scanJob{lib: model.Library{ID: 1, Path: "/music", Name: "Music"}}, "folder-id", "Album", time.Time{}, "")
+		entry.audioMetadata = map[string]metadata.Metadata{
+			"Album/source.flac": metadata.New("Album/source.flac", metadata.Info{FileInfo: &rawTagFileInfo{fakeFileInfo: fakeFileInfo{name: "source.flac"}}, Tags: model.RawTags{"CUESHEET": {"cue text"}}}),
+		}
+
+		err := phase.discoverVirtualTracks(entry, nil)
+
+		Expect(err).ToNot(HaveOccurred())
+		Expect(captured.Audio["Album/source.flac"].RawStrings(model.TagName("cuesheet"))).To(Equal([]string{"cue text"}))
+		Expect(captured.Audio["Album/source.flac"].All()).ToNot(HaveKey(model.TagName("cuesheet")))
+	})
+
 	It("converts provider output into virtual tracks and marks stale previous output", func() {
 		ctx := context.Background()
 		warnings := make(chan *ProgressInfo, 4)
@@ -72,7 +96,7 @@ var _ = Describe("virtual track provider discovery", func() {
 				{ProviderName: "fake", ProviderKey: "stale-key", LibraryID: 1, Path: "Album/album.cue", Kind: model.MediaSegmentDependencySidecar},
 			}},
 		}
-		phase := &phaseFolders{ctx: ctx, ds: ds, state: &scanState{progress: warnings}, providers: []VirtualTrackProvider{fakeVirtualProvider{
+		phase := &phaseFolders{ctx: ctx, ds: ds, state: &scanState{progress: warnings}, providers: []VirtualTrackProvider{&fakeVirtualProvider{
 			name:    "fake",
 			version: "v1",
 			response: &DiscoverResponse{

@@ -13,6 +13,7 @@ import (
 
 	"github.com/navidrome/navidrome/core/playlists"
 	"github.com/navidrome/navidrome/model"
+	"github.com/navidrome/navidrome/model/metadata"
 	"github.com/navidrome/navidrome/utils/chrono"
 )
 
@@ -49,6 +50,7 @@ type folderEntry struct {
 	imagesUpdatedAt   time.Time
 	prevHash          string // Previous hash from DB
 	tracks            model.MediaFiles
+	audioMetadata     map[string]metadata.Metadata
 	albums            model.Albums
 	albumIDMap        map[string]string
 	artists           model.Artists

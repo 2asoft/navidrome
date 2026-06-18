@@ -218,7 +218,7 @@ Done when:
 
 ## WI-060 - Embedded raw tag provider input
 
-Status: todo; ready to implement
+Status: done
 Depends on: WI-050
 Primary files: `model/metadata/metadata.go`, extractors, scanner provider input tests
 
@@ -231,10 +231,10 @@ API changes:
 
 Tasks:
 
-- [ ] Add raw tag preservation for provider-declared tag names before `metadata.clean` filtering.
-- [ ] Ensure raw `cuesheet` text can exceed default normal tag length when safe, or define max and warning.
-- [ ] Add tests using synthetic metadata with `cuesheet` tag.
-- [ ] Ensure raw tags are not stored in `MediaFile.Tags` unless explicitly mapped.
+- [x] Add raw tag preservation for provider-declared tag names before `metadata.clean` filtering.
+- [x] Ensure raw `cuesheet` text can exceed default normal tag length when safe, or define max and warning.
+- [x] Add tests using synthetic metadata with `cuesheet` tag.
+- [x] Ensure raw tags are not stored in `MediaFile.Tags` unless explicitly mapped.
 
 Done when:
 
@@ -243,7 +243,7 @@ Done when:
 
 ## WI-070 - Plugin virtual-track-provider capability
 
-Status: todo
+Status: todo; ready to implement
 Depends on: WI-050, WI-060
 Primary files: `plugins/capabilities/*`, `plugins/*adapter*`, PDK generated files, manifest validation tests
 

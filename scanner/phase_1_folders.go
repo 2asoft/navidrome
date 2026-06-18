@@ -287,6 +287,7 @@ const filesBatchSize = 200
 // the entry's tracks and tags with the results.
 func (p *phaseFolders) loadTagsFromFiles(entry *folderEntry, toImport map[string]*model.MediaFile) error {
 	tracks := make([]model.MediaFile, 0, len(toImport))
+	entry.audioMetadata = make(map[string]metadata.Metadata, len(toImport))
 	uniqueTags := make(map[string]model.Tag, len(toImport))
 	for chunk := range slice.CollectChunks(maps.Keys(toImport), filesBatchSize) {
 		allInfo, err := entry.job.fs.ReadTags(chunk...)
@@ -296,6 +297,7 @@ func (p *phaseFolders) loadTagsFromFiles(entry *folderEntry, toImport map[string
 		}
 		for filePath, info := range allInfo {
 			md := metadata.New(filePath, info)
+			entry.audioMetadata[filePath] = md
 			track := md.ToMediaFile(entry.job.lib.ID, entry.id)
 			tracks = append(tracks, track)
 			for _, t := range track.Tags.FlattenAll() {
@@ -335,7 +337,7 @@ func (p *phaseFolders) discoverVirtualTracks(entry *folderEntry, dbTracks map[st
 			Library: entry.job.lib,
 			Folder:  *folder,
 			Files:   files,
-			Audio:   map[string]metadata.Metadata{},
+			Audio:   entry.audioMetadata,
 		})
 		if err != nil {
 			return fmt.Errorf("provider %s: %w", provider.Name(), err)
