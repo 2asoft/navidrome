@@ -243,7 +243,7 @@ Done when:
 
 ## WI-070 - Plugin virtual-track-provider capability
 
-Status: todo; deferred until after in-tree CUE provider
+Status: done
 Depends on: WI-050, WI-060
 Primary files: `plugins/capabilities/*`, `plugins/*adapter*`, PDK generated files, manifest validation tests
 
@@ -257,13 +257,13 @@ API changes:
 
 Tasks:
 
-- [ ] Add capability source interface and generated schemas/PDKs.
-- [ ] Register capability detection functions.
-- [ ] Implement adapter from scanner request to plugin JSON request.
-- [ ] Validate plugin output paths, durations, provider keys, and dependency declarations.
-- [ ] Add tests for capability detection.
-- [ ] Add tests for invalid plugin output rejected with scanner warning.
-- [ ] Add docs/example plugin skeleton if accepted.
+- [x] Add capability source interface and generated schemas/PDKs.
+- [x] Register capability detection functions.
+- [x] Implement adapter from scanner request to plugin JSON request.
+- [x] Validate plugin output paths, durations, provider keys, and dependency declarations.
+- [x] Add tests for capability detection.
+- [x] Add tests for invalid plugin output rejected with scanner warning.
+- [x] Add docs/example plugin skeleton if accepted; covered by generated PDK/schema and capability README entry.
 
 Done when:
 

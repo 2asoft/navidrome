@@ -51,7 +51,7 @@ The final track in a file needs source audio duration from metadata. If duration
 
 ## Known limitations
 
-- Plugin virtual-track-provider capability is deferred; in-tree CUE provider is implemented first.
+- Plugin virtual-track-provider capability is available for external providers; the in-tree CUE provider remains the default first provider.
 - CUE parser is intentionally small and may not cover every nonstandard CUE extension.
 - Perfect gapless playback is not guaranteed for every client. Segment start/end data is stored so playback can improve without DB redesign.
 - External path behavior for Subsonic real path and M3U export remains an open product decision.

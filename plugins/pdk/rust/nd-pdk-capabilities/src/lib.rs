@@ -12,4 +12,5 @@ pub mod scheduler;
 pub mod scrobbler;
 pub mod sonicsimilarity;
 pub mod taskworker;
+pub mod virtual_track_provider;
 pub mod websocket;

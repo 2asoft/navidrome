@@ -249,6 +249,10 @@ func (m *Manager) LoadSonicSimilarity(name string) (sonic.Provider, bool) {
 	return loadPlugin(m, name, CapabilitySonicSimilarity, newSonicSimilarityPlugin)
 }
 
+func (m *Manager) LoadVirtualTrackProvider(name string) (VirtualTrackProvider, bool) {
+	return loadPlugin(m, name, CapabilityVirtualTrackProvider, newVirtualTrackProvider)
+}
+
 func loadPlugin[T any](m *Manager, name string, cap Capability, newAdapter func(*plugin) T) (T, bool) {
 	m.mu.RLock()
 	p, ok := m.plugins[name]

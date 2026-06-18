@@ -1,0 +1,157 @@
+version: v1-draft
+exports:
+    nd_virtual_tracks_discover:
+        description: DiscoverVirtualTracks inspects one scanner folder and emits virtual tracks plus dependencies.
+        input:
+            $ref: '#/components/schemas/DiscoverVirtualTracksRequest'
+            contentType: application/json
+        output:
+            $ref: '#/components/schemas/DiscoverVirtualTracksResponse'
+            contentType: application/json
+components:
+    schemas:
+        AudioMetadata:
+            properties:
+                path:
+                    type: string
+                duration:
+                    type: number
+                    format: float
+                tags:
+                    type: object
+                rawTags:
+                    type: object
+            required:
+                - path
+                - duration
+                - tags
+                - rawTags
+        DiscoverVirtualTracksRequest:
+            description: DiscoverVirtualTracksRequest is sent once per changed scanner folder.
+            properties:
+                library:
+                    $ref: '#/components/schemas/LibraryInfo'
+                folder:
+                    $ref: '#/components/schemas/FolderInfo'
+                files:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/FolderFileInfo'
+                audio:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/AudioMetadata'
+            required:
+                - library
+                - folder
+                - files
+                - audio
+        DiscoverVirtualTracksResponse:
+            properties:
+                tracks:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/VirtualTrackInfo'
+                dependencies:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/SegmentDependency'
+                warnings:
+                    type: array
+                    items:
+                        type: string
+            required:
+                - tracks
+                - dependencies
+                - warnings
+        FolderFileInfo:
+            properties:
+                path:
+                    type: string
+                name:
+                    type: string
+                ext:
+                    type: string
+                size:
+                    type: integer
+                    format: int64
+                modTime:
+                    type: string
+                kind:
+                    type: string
+                text:
+                    type: string
+            required:
+                - path
+                - name
+                - ext
+                - size
+                - modTime
+                - kind
+        FolderInfo:
+            properties:
+                id:
+                    type: string
+                path:
+                    type: string
+            required:
+                - id
+                - path
+        LibraryInfo:
+            properties:
+                id:
+                    type: integer
+                    format: int32
+                name:
+                    type: string
+                path:
+                    type: string
+            required:
+                - id
+                - name
+        SegmentDependency:
+            properties:
+                providerKey:
+                    type: string
+                path:
+                    type: string
+                kind:
+                    type: string
+            required:
+                - providerKey
+                - path
+                - kind
+        VirtualTrackInfo:
+            properties:
+                providerKey:
+                    type: string
+                sourcePath:
+                    type: string
+                tags:
+                    type: object
+                start:
+                    type: number
+                    format: float
+                end:
+                    type: number
+                    format: float
+                startFrame75:
+                    type: integer
+                    format: int64
+                    nullable: true
+                endFrame75:
+                    type: integer
+                    format: int64
+                    nullable: true
+                providerData:
+                    type: object
+                hideSourceTrack:
+                    type: boolean
+            required:
+                - providerKey
+                - sourcePath
+                - tags
+                - start
+                - end
+                - providerData
+                - hideSourceTrack

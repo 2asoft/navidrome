@@ -30,7 +30,7 @@ import (
 	"github.com/navidrome/navidrome/utils/slice"
 )
 
-func createPhaseFolders(ctx context.Context, state *scanState, ds model.DataStore, cw artwork.CacheWarmer) *phaseFolders {
+func createPhaseFolders(ctx context.Context, state *scanState, ds model.DataStore, cw artwork.CacheWarmer, pluginLoader virtualTrackPluginLoader) *phaseFolders {
 	var jobs []*scanJob
 
 	// Create scan jobs for all libraries
@@ -50,7 +50,9 @@ func createPhaseFolders(ctx context.Context, state *scanState, ds model.DataStor
 		jobs = append(jobs, job)
 	}
 
-	return &phaseFolders{jobs: jobs, ctx: ctx, ds: ds, state: state, providers: []VirtualTrackProvider{newCUEProvider()}}
+	providers := []VirtualTrackProvider{newCUEProvider()}
+	providers = append(providers, loadPluginVirtualTrackProviders(pluginLoader)...)
+	return &phaseFolders{jobs: jobs, ctx: ctx, ds: ds, state: state, providers: providers}
 }
 
 type scanJob struct {

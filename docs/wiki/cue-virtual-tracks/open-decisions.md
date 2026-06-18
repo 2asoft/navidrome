@@ -182,10 +182,10 @@ Rationale: preserves playlist, annotation, bookmark, and scrobble references if 
 
 ## OD-008 - In-tree CUE provider first or plugin first
 
-Status: open
-Blocks: WI-070, WI-080 sequencing
+Status: accepted
+Blocks: none; resolved WI-070/WI-080 sequencing
 Owner: implementation owner
-Deadline: before CUE provider implementation
+Deadline: resolved during implementation
 
 Question: should CUE provider be implemented in-tree against provider interface first, or as WASM plugin first?
 
@@ -201,7 +201,9 @@ Options:
    - Pros: fastest validation plus plugin path.
    - Cons: duplicate packaging concern.
 
-Current recommendation: in-tree provider implementing the same provider interface first; plugin adapter after interface stabilizes.
+Accepted decision: both, sequenced as in-tree provider first and plugin adapter after interface stabilization.
+
+Rationale: in-tree CUE provider enabled parser/scanner validation quickly; plugin virtual-track-provider capability was added after the substrate stabilized, preserving external provider extensibility without blocking first usable CUE support.
 
 ## OD-009 - Segment precision unit
 

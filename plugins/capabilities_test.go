@@ -42,6 +42,17 @@ var _ = Describe("Capabilities", func() {
 			Expect(caps).To(HaveLen(1)) // Should only have one MetadataAgent capability
 		})
 
+		It("detects VirtualTrackProvider capability", func() {
+			checker := &mockFunctionChecker{
+				functions: map[string]bool{
+					FuncVirtualTracksDiscover: true,
+				},
+			}
+
+			caps := detectCapabilities(checker)
+			Expect(caps).To(ContainElement(CapabilityVirtualTrackProvider))
+		})
+
 		It("returns empty slice when no capability functions are exported", func() {
 			checker := &mockFunctionChecker{
 				functions: map[string]bool{

@@ -21,9 +21,10 @@ import (
 )
 
 type scannerImpl struct {
-	ds  model.DataStore
-	cw  artwork.CacheWarmer
-	pls playlists.Playlists
+	ds           model.DataStore
+	cw           artwork.CacheWarmer
+	pls          playlists.Playlists
+	pluginLoader virtualTrackPluginLoader
 }
 
 // scanState holds the state of an in-progress scan, to be passed to the various phases
@@ -137,7 +138,7 @@ func (s *scannerImpl) scanFolders(ctx context.Context, fullScan bool, targets []
 
 	err = run.Sequentially(
 		// Phase 1: Scan all libraries and import new/updated files
-		runPhase[*folderEntry](ctx, 1, createPhaseFolders(ctx, &state, s.ds, s.cw)),
+		runPhase[*folderEntry](ctx, 1, createPhaseFolders(ctx, &state, s.ds, s.cw, s.pluginLoader)),
 
 		// Phase 2: Process missing files, checking for moves
 		runPhase[*missingTracks](ctx, 2, createPhaseMissingTracks(ctx, &state, s.ds)),

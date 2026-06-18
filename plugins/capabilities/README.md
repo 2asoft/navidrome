@@ -65,6 +65,7 @@ xtp plugin init --schema-file plugins/capabilities/websocket_callback.yaml \
 | Lifecycle          | `lifecycle.yaml`          | Plugin initialization callbacks                             |
 | Scheduler Callback | `scheduler_callback.yaml` | Scheduled task execution                                    |
 | WebSocket Callback | `websocket_callback.yaml` | Real-time WebSocket message handling                        |
+| Virtual Track Provider | `virtual_track_provider.yaml` | Discover virtual media tracks backed by source-file segments |
 
 ### Building Your Plugin
 

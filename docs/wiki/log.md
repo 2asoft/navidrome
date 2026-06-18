@@ -500,3 +500,29 @@ Unresolved:
 
 - WI-070 plugin capability remains deferred.
 - OD-005 Subsonic real path and OD-006 M3U export paths remain open product decisions.
+
+## [2026-06-18] implementation | complete WI-070 plugin virtual-track-provider capability
+
+Changed:
+
+- Added plugin virtual-track-provider capability, export function, schema, and generated Go/Rust PDK wrappers.
+- Added scanner adapter from plugin JSON request/response to virtual track provider model.
+- Added validation/warning behavior for invalid plugin virtual tracks and dependencies.
+- Updated plugin capability documentation.
+- Accepted OD-008 as in-tree provider first followed by plugin adapter.
+- Marked WI-070 done.
+
+Sources:
+
+- Implementation files for WI-070.
+- Verification: `go test -tags netgo,sqlite_fts5 ./cmd ./scanner ./plugins`, `(cd plugins/pdk/go && go test ./...)`, `(cd plugins/pdk/rust/nd-pdk-capabilities && cargo check)` passed; Rust generated existing warnings only.
+
+Pages touched:
+
+- [workitems](cue-virtual-tracks/workitems.md)
+- [operator guide](cue-virtual-tracks/operator-guide.md)
+- [open decisions](cue-virtual-tracks/open-decisions.md)
+
+Unresolved:
+
+- OD-005 Subsonic real path and OD-006 M3U export paths remain open product decisions.
