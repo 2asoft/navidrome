@@ -39,10 +39,8 @@ func NewTrack(ctx context.Context, locator media.MediaLocator, playbackDoneChann
 	if err != nil {
 		return nil, err
 	}
-	if !source.DirectPlayAllowed {
-		return nil, fmt.Errorf("mpv playback is not available for segmented media %s", mf.ID)
-	}
 	args := createMPVCommand(deviceName, source.FilePath, tmpSocketName)
+	args = appendSegmentArgs(args, source)
 	if len(args) == 0 {
 		return nil, fmt.Errorf("no mpv command arguments provided")
 	}
@@ -78,6 +76,16 @@ func NewTrack(ctx context.Context, locator media.MediaLocator, playbackDoneChann
 	}()
 
 	return theTrack, nil
+}
+
+func appendSegmentArgs(args []string, source *media.StreamSource) []string {
+	if source == nil || !source.IsSegment() {
+		return args
+	}
+	return append(args,
+		fmt.Sprintf("--start=%.9f", source.Start.Seconds()),
+		fmt.Sprintf("--end=%.9f", source.End.Seconds()),
+	)
 }
 
 func (t *MpvTrack) String() string {

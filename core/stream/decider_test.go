@@ -53,6 +53,22 @@ var _ = Describe("Decider", func() {
 
 	Describe("MakeDecision", func() {
 		Context("Direct Play", func() {
+			It("rejects direct play for virtual segments", func() {
+				mf := withProbe(&model.MediaFile{ID: "1", MediaKind: model.MediaKindVirtualSegment, Suffix: "flac", Codec: "FLAC", BitRate: 1000, Channels: 2, SampleRate: 44100})
+				ci := &ClientInfo{
+					DirectPlayProfiles: []DirectPlayProfile{
+						{Containers: []string{"flac"}, AudioCodecs: []string{"flac"}, Protocols: []string{ProtocolHTTP}, MaxAudioChannels: 2},
+					},
+					TranscodingProfiles: []Profile{{Container: "mp3", AudioCodec: "mp3", Protocol: ProtocolHTTP}},
+				}
+				decision, err := svc.MakeDecision(ctx, mf, ci, TranscodeOptions{})
+				Expect(err).ToNot(HaveOccurred())
+				Expect(decision.CanDirectPlay).To(BeFalse())
+				Expect(decision.CanTranscode).To(BeTrue())
+				Expect(decision.TargetFormat).To(Equal("mp3"))
+				Expect(decision.TranscodeReasons).To(ContainElement("segmented media cannot direct play"))
+			})
+
 			It("allows direct play when profile matches", func() {
 				mf := withProbe(&model.MediaFile{ID: "1", Suffix: "mp3", Codec: "MP3", BitRate: 320, Channels: 2, SampleRate: 44100})
 				ci := &ClientInfo{

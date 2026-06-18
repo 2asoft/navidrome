@@ -124,6 +124,28 @@ describe('detectBrowserProfile', () => {
     expect(typeof profile.platform).toBe('string')
   })
 
+  describe('Firefox restrictions', () => {
+    beforeEach(() => {
+      mockCanPlayType.mockReturnValue('probably')
+      vi.stubGlobal('navigator', {
+        userAgent:
+          'Mozilla/5.0 (X11; Linux x86_64; rv:145.0) Gecko/20100101 Firefox/145.0',
+      })
+    })
+
+    it('still includes FLAC in direct play profiles on Firefox', () => {
+      const profile = detectBrowserProfile()
+      const codecs = profile.directPlayProfiles.flatMap((p) => p.audioCodecs)
+      expect(codecs).toContain('flac')
+    })
+
+    it('excludes FLAC from Firefox transcoding profiles', () => {
+      const profile = detectBrowserProfile()
+      const codecs = profile.transcodingProfiles.map((p) => p.audioCodec)
+      expect(codecs).toEqual(['opus', 'mp3'])
+    })
+  })
+
   describe('Safari restrictions', () => {
     beforeEach(() => {
       // Safari reports canPlayType for Ogg as positive, but can't actually

@@ -136,6 +136,7 @@ var _ = Describe("stream.view (legacy streaming)", Ordered, func() {
 			w := doRawReq("stream", "id", flacTrackID, "format", "mp3", "timeOffset", "30")
 			Expect(w.Code).To(Equal(http.StatusOK))
 			Expect(streamerSpy.LastRequest.Seek).To(Equal(30 * time.Second))
+			Expect(streamerSpy.LastRequest.RequireSeekable).To(BeTrue())
 		})
 	})
 

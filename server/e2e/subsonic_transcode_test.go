@@ -657,6 +657,7 @@ var _ = Describe("Transcode Endpoints", Ordered, func() {
 				Expect(w.Code).To(Equal(http.StatusOK))
 				// Direct play: format should be "raw" or empty
 				Expect(streamerSpy.LastRequest.Format).To(BeElementOf("raw", ""))
+				Expect(streamerSpy.LastRequest.RequireSeekable).To(BeTrue())
 			})
 
 			It("streams transcoded FLAC to MP3", func() {
@@ -671,6 +672,7 @@ var _ = Describe("Transcode Endpoints", Ordered, func() {
 				w := doRawReq("getTranscodeStream", "mediaId", flacTrackID, "mediaType", "song", "transcodeParams", token)
 				Expect(w.Code).To(Equal(http.StatusOK))
 				Expect(streamerSpy.LastRequest.Format).To(Equal("mp3"))
+				Expect(streamerSpy.LastRequest.RequireSeekable).To(BeTrue())
 			})
 
 			It("passes offset through to stream request", func() {
@@ -685,6 +687,7 @@ var _ = Describe("Transcode Endpoints", Ordered, func() {
 					"transcodeParams", token, "offset", "30")
 				Expect(w.Code).To(Equal(http.StatusOK))
 				Expect(streamerSpy.LastRequest.Seek).To(Equal(30 * time.Second))
+				Expect(streamerSpy.LastRequest.RequireSeekable).To(BeTrue())
 			})
 		})
 	})

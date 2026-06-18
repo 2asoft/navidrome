@@ -74,6 +74,8 @@ func (s *deciderService) MakeDecision(ctx context.Context, mf *model.MediaFile, 
 			"sourceBitrate", src.Bitrate, "maxAudioBitrate", clientInfo.MaxAudioBitrate)
 		decision.TranscodeReasons = append(decision.TranscodeReasons, "audio bitrate not supported")
 		// Skip direct play profiles entirely — global constraint fails
+	} else if mf.IsVirtualSegment() {
+		decision.TranscodeReasons = append(decision.TranscodeReasons, "segmented media cannot direct play")
 	} else {
 		// Try direct play profiles, collecting reasons for each failure
 		for _, profile := range clientInfo.DirectPlayProfiles {

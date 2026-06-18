@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"time"
 
@@ -72,6 +74,45 @@ var _ = Describe("MediaStreamer", func() {
 			defer s.Close()
 			Expect(ffmpeg.LastTranscodeOptions.Start).To(Equal(30 * time.Second))
 			Expect(ffmpeg.LastTranscodeOptions.End).To(BeNil())
+		})
+
+		It("transcodes raw virtual segment requests with segment bounds", func() {
+			mf.Suffix = "mp3"
+			segment := &model.MediaSegment{StartNS: int64((10 * time.Second).Nanoseconds()), EndNS: int64((40 * time.Second).Nanoseconds())}
+			locator := fakeLocator{source: &media.StreamSource{MediaFile: mf, FilePath: mf.AbsolutePath(), Segment: segment, Start: 10 * time.Second, End: 40 * time.Second, SourceUpdatedAt: time.Now(), SourceSize: 1}}
+			segmentCache := stream.NewTranscodingCache()
+			Eventually(func() bool { return segmentCache.Available(context.TODO()) }).Should(BeTrue())
+			segmentStreamer := stream.NewMediaStreamer(ds, locator, ffmpeg, segmentCache)
+
+			s, err := segmentStreamer.NewStream(ctx, mf, stream.Request{Format: "raw"})
+			Expect(err).To(BeNil())
+			defer s.Close()
+			Expect(s.Seekable()).To(BeFalse())
+			Expect(ffmpeg.LastTranscodeOptions.Format).To(Equal("mp3"))
+			Expect(ffmpeg.LastTranscodeOptions.Start).To(Equal(10 * time.Second))
+			Expect(*ffmpeg.LastTranscodeOptions.End).To(Equal(40 * time.Second))
+		})
+
+		It("materializes virtual segment streams when HTTP Range seekability is required", func() {
+			segmentFFmpeg := tests.NewMockFFmpeg("0123456789")
+			segment := &model.MediaSegment{StartNS: int64((10 * time.Second).Nanoseconds()), EndNS: int64((40 * time.Second).Nanoseconds())}
+			locator := fakeLocator{source: &media.StreamSource{MediaFile: mf, FilePath: mf.AbsolutePath(), Segment: segment, Start: 10 * time.Second, End: 40 * time.Second, SourceUpdatedAt: time.Now(), SourceSize: 1}}
+			segmentCache := stream.NewTranscodingCache()
+			Eventually(func() bool { return segmentCache.Available(context.TODO()) }).Should(BeTrue())
+			segmentStreamer := stream.NewMediaStreamer(ds, locator, segmentFFmpeg, segmentCache)
+
+			s, err := segmentStreamer.NewStream(ctx, mf, stream.Request{Format: "mp3", BitRate: 64, RequireSeekable: true})
+			Expect(err).To(BeNil())
+			defer s.Close()
+			Expect(s.Seekable()).To(BeTrue())
+
+			req := httptest.NewRequest(http.MethodGet, "/stream", nil)
+			req.Header.Set("Range", "bytes=2-5")
+			w := httptest.NewRecorder()
+			_, err = s.Serve(ctx, w, req)
+			Expect(err).To(BeNil())
+			Expect(w.Code).To(Equal(http.StatusPartialContent))
+			Expect(w.Body.String()).To(Equal("2345"))
 		})
 
 		It("passes virtual segment bounds to ffmpeg", func() {

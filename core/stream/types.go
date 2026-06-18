@@ -20,12 +20,13 @@ type TranscodeOptions struct {
 
 // Request contains the resolved parameters for creating a media stream.
 type Request struct {
-	Format     string
-	BitRate    int // kbps
-	SampleRate int
-	BitDepth   int
-	Channels   int
-	Seek       time.Duration
+	Format          string
+	BitRate         int // kbps
+	SampleRate      int
+	BitDepth        int
+	Channels        int
+	Seek            time.Duration
+	RequireSeekable bool
 }
 
 // ClientInfo represents client playback capabilities.

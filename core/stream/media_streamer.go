@@ -8,7 +8,9 @@ import (
 	"mime"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -95,6 +97,13 @@ func (ms *mediaStreamer) NewStream(ctx context.Context, mf *model.MediaFile, req
 		return nil, err
 	}
 	filePath := source.FilePath
+	if format == "raw" && !source.DirectPlayAllowed {
+		format = mf.Suffix
+		if format == "" {
+			format = strings.TrimPrefix(filepath.Ext(filePath), ".")
+		}
+		s.format = format
+	}
 
 	if format == "raw" {
 		log.Debug(ctx, "Streaming RAW file", "id", mf.ID, "path", filePath,
@@ -137,6 +146,23 @@ func (ms *mediaStreamer) NewStream(ctx context.Context, mf *model.MediaFile, req
 		return nil, err
 	}
 	cached = r.Cached
+	if req.RequireSeekable && source.IsSegment() && r.Seeker == nil && !ms.cache.Disabled(ctx) {
+		// Browser scrub uses HTTP Range. Live ffmpeg pipes are not byte-seekable,
+		// so materialize the bounded segment into the transcode cache first, then
+		// reopen it as a completed cache file for http.ServeContent.
+		if _, copyErr := io.Copy(io.Discard, r); copyErr != nil {
+			_ = r.Close()
+			return nil, copyErr
+		}
+		if closeErr := r.Close(); closeErr != nil {
+			return nil, closeErr
+		}
+		r, err = ms.cache.Get(ctx, job)
+		if err != nil {
+			return nil, err
+		}
+		cached = r.Cached
+	}
 
 	s.ReadCloser = r
 	s.Seeker = r.Seeker

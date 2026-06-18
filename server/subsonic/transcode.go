@@ -404,6 +404,8 @@ func (api *Router) GetTranscodeStream(w http.ResponseWriter, r *http.Request) (*
 		return nil, nil
 	}
 
+	streamReq.RequireSeekable = true
+
 	// Create stream
 	stream, err := api.streamer.NewStream(ctx, mf, streamReq)
 	if err != nil {

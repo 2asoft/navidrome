@@ -327,7 +327,7 @@ Done when:
 
 ## WI-100 - Download/archive/jukebox/public stream integration
 
-Status: todo; ready to implement
+Status: done
 Depends on: WI-020, WI-030, WI-080
 Primary files: `core/archiver.go`, `server/subsonic/stream.go`, `server/public/handle_streams.go`, `core/playback/mpv/track.go`
 
@@ -335,11 +335,11 @@ Goal: no content path leaks full source when virtual segment is requested.
 
 Tasks:
 
-- [ ] Ensure Subsonic `/download` for virtual track returns segment audio.
-- [ ] Ensure archive zip includes segment audio with track filename.
-- [ ] Ensure public share stream for virtual track returns segment audio.
-- [ ] Decide and implement jukebox behavior: mpv start/end options or stream through Navidrome local endpoint.
-- [ ] Add tests/fakes proving segment source used.
+- [x] Ensure Subsonic `/download` for virtual track returns segment audio.
+- [x] Ensure archive zip includes segment audio with track filename.
+- [x] Ensure public share stream for virtual track returns segment audio.
+- [x] Decide and implement jukebox behavior: mpv start/end options or stream through Navidrome local endpoint.
+- [x] Add tests/fakes proving segment source used.
 
 Done when:
 
@@ -347,7 +347,7 @@ Done when:
 
 ## WI-110 - Cleanup obsolete APIs
 
-Status: todo
+Status: todo; ready to implement
 Depends on: WI-020, WI-030, WI-100
 Primary files: repo-wide
 

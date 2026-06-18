@@ -326,6 +326,13 @@ var _ = Describe("MPV", func() {
 		})
 	})
 
+	Describe("appendSegmentArgs", func() {
+		It("adds mpv start and end args for segments", func() {
+			args := appendSegmentArgs([]string{"mpv", "file.flac"}, &media.StreamSource{Segment: &model.MediaSegment{}, Start: 10 * time.Second, End: 40 * time.Second})
+			Expect(args).To(ContainElements("--start=10.000000000", "--end=40.000000000"))
+		})
+	})
+
 	Describe("NewTrack integration", func() {
 		var testMediaFile model.MediaFile
 

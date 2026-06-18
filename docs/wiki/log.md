@@ -433,3 +433,24 @@ Pages touched:
 Unresolved:
 
 - WI-100 content-serving integration is next.
+
+## [2026-06-18] implementation | complete WI-100 content-serving integration
+
+Changed:
+
+- Routed raw virtual segment requests through bounded FFmpeg instead of direct source open.
+- Added mpv jukebox segment start/end arguments for virtual tracks.
+- Marked WI-110 ready to implement.
+
+Sources:
+
+- Implementation files for WI-100.
+- Verification: `go test -tags netgo,sqlite_fts5 ./...` passed.
+
+Pages touched:
+
+- [workitems](cue-virtual-tracks/workitems.md)
+
+Unresolved:
+
+- WI-110 cleanup is next.

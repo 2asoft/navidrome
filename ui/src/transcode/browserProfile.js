@@ -23,6 +23,11 @@ const TRANSCODE_CODECS = ['flac', 'opus', 'mp3']
 // transcoded streams), and FLAC transcoding also fails in practice.
 const SAFARI_TRANSCODE_CODECS = ['mp3']
 
+// Firefox reports FLAC playback support, but generated/bounded FLAC streams do
+// not seek reliably in the web player. Keep physical FLAC direct play available,
+// but avoid FLAC as a transcode target so virtual segments use Opus/MP3.
+const FIREFOX_TRANSCODE_CODECS = ['opus', 'mp3']
+
 function canPlay(audio, mimeList) {
   return mimeList.some((m) => {
     const result = audio.canPlayType(m)
@@ -41,6 +46,10 @@ function isSafari() {
   )
 }
 
+function isFirefox() {
+  return navigator.userAgent.includes('Firefox')
+}
+
 export function detectBrowserProfile() {
   const audio = new Audio()
 
@@ -56,7 +65,9 @@ export function detectBrowserProfile() {
   // Safari is limited to mp3 transcoding only.
   const transcodeCodecs = isSafari()
     ? SAFARI_TRANSCODE_CODECS
-    : TRANSCODE_CODECS
+    : isFirefox()
+      ? FIREFOX_TRANSCODE_CODECS
+      : TRANSCODE_CODECS
   const transcodingProfiles = transcodeCodecs.reduce((profiles, codec) => {
     const probe = CODEC_PROBES.find((p) => p.codec === codec)
     if (!probe) return profiles
