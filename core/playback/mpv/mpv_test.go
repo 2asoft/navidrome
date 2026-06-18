@@ -13,6 +13,7 @@ import (
 
 	"github.com/navidrome/navidrome/conf"
 	"github.com/navidrome/navidrome/conf/configtest"
+	"github.com/navidrome/navidrome/core/media"
 	"github.com/navidrome/navidrome/model"
 	"github.com/navidrome/navidrome/tests"
 	. "github.com/onsi/ginkgo/v2"
@@ -350,7 +351,7 @@ var _ = Describe("MPV", func() {
 				defer cancel()
 
 				playbackDone := make(chan bool, 1)
-				_, err := NewTrack(ctx, playbackDone, "auto", testMediaFile)
+				_, err := NewTrack(ctx, fakeLocator{filePath: testMediaFile.Path}, playbackDone, "auto", testMediaFile)
 				Expect(err).To(HaveOccurred())
 				Expect(err.Error()).To(Equal("no mpv command arguments provided"))
 			})
@@ -359,6 +360,14 @@ var _ = Describe("MPV", func() {
 })
 
 // createMockMPVScript creates a mock script that outputs arguments to stdout
+type fakeLocator struct {
+	filePath string
+}
+
+func (f fakeLocator) Locate(context.Context, *model.MediaFile) (*media.StreamSource, error) {
+	return &media.StreamSource{FilePath: f.filePath, DirectPlayAllowed: true}, nil
+}
+
 func createMockMPVScript(tempDir string) string {
 	var scriptContent string
 	var scriptExt string

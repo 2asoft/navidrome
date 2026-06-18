@@ -1117,7 +1117,7 @@ var _ = Describe("Decider", func() {
 		})
 
 		It("calls ffprobe and populates ProbeData when empty", func() {
-			mf := &model.MediaFile{ID: "probe-1", Suffix: "mp3", BitRate: 320, Channels: 2}
+			mf := &model.MediaFile{ID: "probe-1", LibraryPath: ".", Path: "tests/fixtures/test.mp3", Suffix: "mp3", BitRate: 320, Channels: 2}
 			mockMFRepo.SetData(model.MediaFiles{*mf})
 
 			ff.ProbeAudioResult = &ffmpeg.AudioProbeResult{
@@ -1152,7 +1152,7 @@ var _ = Describe("Decider", func() {
 		})
 
 		It("returns error when ffprobe fails", func() {
-			mf := &model.MediaFile{ID: "probe-3", Suffix: "mp3"}
+			mf := &model.MediaFile{ID: "probe-3", LibraryPath: ".", Path: "tests/fixtures/test.mp3", Suffix: "mp3"}
 			ff.Error = fmt.Errorf("ffprobe not found")
 
 			svc := NewTranscodeDecider(ds, ff).(*deciderService)

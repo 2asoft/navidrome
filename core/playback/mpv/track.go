@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/dexterlb/mpvipc"
+	"github.com/navidrome/navidrome/core/media"
 	"github.com/navidrome/navidrome/log"
 	"github.com/navidrome/navidrome/model"
 )
@@ -25,7 +26,7 @@ type MpvTrack struct {
 	CloseCalled   bool
 }
 
-func NewTrack(ctx context.Context, playbackDoneChannel chan bool, deviceName string, mf model.MediaFile) (*MpvTrack, error) {
+func NewTrack(ctx context.Context, locator media.MediaLocator, playbackDoneChannel chan bool, deviceName string, mf model.MediaFile) (*MpvTrack, error) {
 	log.Debug("Loading track", "trackPath", mf.Path, "mediaType", mf.ContentType())
 
 	if _, err := mpvCommand(); err != nil {
@@ -34,7 +35,14 @@ func NewTrack(ctx context.Context, playbackDoneChannel chan bool, deviceName str
 
 	tmpSocketName := socketName("mpv-ctrl-", ".socket")
 
-	args := createMPVCommand(deviceName, mf.AbsolutePath(), tmpSocketName)
+	source, err := locator.Locate(ctx, &mf)
+	if err != nil {
+		return nil, err
+	}
+	if !source.DirectPlayAllowed {
+		return nil, fmt.Errorf("mpv playback is not available for segmented media %s", mf.ID)
+	}
+	args := createMPVCommand(deviceName, source.FilePath, tmpSocketName)
 	if len(args) == 0 {
 		return nil, fmt.Errorf("no mpv command arguments provided")
 	}

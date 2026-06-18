@@ -9,6 +9,7 @@ import (
 	"github.com/navidrome/navidrome/conf"
 	"github.com/navidrome/navidrome/consts"
 	"github.com/navidrome/navidrome/core/ffmpeg"
+	"github.com/navidrome/navidrome/core/media"
 	"github.com/navidrome/navidrome/log"
 	"github.com/navidrome/navidrome/model"
 	"github.com/navidrome/navidrome/model/request"
@@ -27,14 +28,16 @@ type TranscodeDecider interface {
 
 func NewTranscodeDecider(ds model.DataStore, ff ffmpeg.FFmpeg) TranscodeDecider {
 	return &deciderService{
-		ds: ds,
-		ff: ff,
+		ds:      ds,
+		locator: media.NewMediaLocator(ds),
+		ff:      ff,
 	}
 }
 
 type deciderService struct {
-	ds model.DataStore
-	ff ffmpeg.FFmpeg
+	ds      model.DataStore
+	locator media.MediaLocator
+	ff      ffmpeg.FFmpeg
 }
 
 func (s *deciderService) MakeDecision(ctx context.Context, mf *model.MediaFile, clientInfo *ClientInfo, opts TranscodeOptions) (*TranscodeDecision, error) {
@@ -435,7 +438,11 @@ func (s *deciderService) ensureProbed(ctx context.Context, mf *model.MediaFile) 
 		return nil, nil
 	}
 
-	result, err := s.ff.ProbeAudioStream(ctx, mf.AbsolutePath())
+	source, err := s.locator.Locate(ctx, mf)
+	if err != nil {
+		return nil, err
+	}
+	result, err := s.ff.ProbeAudioStream(ctx, source.FilePath)
 	if err != nil {
 		return nil, fmt.Errorf("probing media file %s: %w", mf.ID, err)
 	}

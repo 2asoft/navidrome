@@ -15,6 +15,7 @@ import (
 	"github.com/navidrome/navidrome/conf"
 	"github.com/navidrome/navidrome/consts"
 	"github.com/navidrome/navidrome/core/ffmpeg"
+	"github.com/navidrome/navidrome/core/media"
 	"github.com/navidrome/navidrome/log"
 	"github.com/navidrome/navidrome/model"
 	"github.com/navidrome/navidrome/model/request"
@@ -28,9 +29,13 @@ type MediaStreamer interface {
 
 type TranscodingCache cache.FileCache
 
-func NewMediaStreamer(ds model.DataStore, t ffmpeg.FFmpeg, cache TranscodingCache) MediaStreamer {
+func NewMediaStreamer(ds model.DataStore, locator media.MediaLocator, t ffmpeg.FFmpeg, cache TranscodingCache) MediaStreamer {
+	if locator == nil {
+		locator = media.NewMediaLocator(ds)
+	}
 	return &mediaStreamer{
 		ds:         ds,
+		locator:    locator,
 		transcoder: t,
 		cache:      cache,
 		limiter:    NewTranscodeLimiter(conf.Server.Transcoding.MaxConcurrent, conf.Server.Transcoding.MaxConcurrentPerUser),
@@ -39,6 +44,7 @@ func NewMediaStreamer(ds model.DataStore, t ffmpeg.FFmpeg, cache TranscodingCach
 
 type mediaStreamer struct {
 	ds         model.DataStore
+	locator    media.MediaLocator
 	transcoder ffmpeg.FFmpeg
 	cache      cache.FileCache
 	limiter    TranscodeLimiter
@@ -47,6 +53,7 @@ type mediaStreamer struct {
 type streamJob struct {
 	ms         *mediaStreamer
 	mf         *model.MediaFile
+	source     *media.StreamSource
 	filePath   string
 	format     string
 	bitRate    int
@@ -57,7 +64,9 @@ type streamJob struct {
 }
 
 func (j *streamJob) Key() string {
-	return fmt.Sprintf("%s.%s.%d.%d.%d.%d.%s.%d", j.mf.ID, j.mf.UpdatedAt.Format(time.RFC3339Nano), j.bitRate, j.sampleRate, j.bitDepth, j.channels, j.format, j.offset)
+	return fmt.Sprintf("%s.%s.%s.%s.%d.%d.%d.%d.%d.%d.%d.%s.%d", j.mf.ID, j.mf.UpdatedAt.Format(time.RFC3339Nano), j.filePath,
+		j.source.SourceUpdatedAt.Format(time.RFC3339Nano), j.source.SourceSize, j.source.Start.Nanoseconds(), j.source.End.Nanoseconds(),
+		j.bitRate, j.sampleRate, j.bitDepth, j.channels, j.format, j.offset)
 }
 
 // NewStream creates a Stream for the given MediaFile and Request. It handles both raw streaming (no transcoding)
@@ -81,13 +90,20 @@ func (ms *mediaStreamer) NewStream(ctx context.Context, mf *model.MediaFile, req
 		bitRate = 0
 	}
 	s := &Stream{ctx: ctx, mf: mf, format: format, bitRate: bitRate}
-	filePath := mf.AbsolutePath()
+	source, err := ms.locator.Locate(ctx, mf)
+	if err != nil {
+		return nil, err
+	}
+	filePath := source.FilePath
 
 	if format == "raw" {
 		log.Debug(ctx, "Streaming RAW file", "id", mf.ID, "path", filePath,
 			"requestBitrate", req.BitRate, "requestFormat", req.Format, "requestOffset", req.Offset,
 			"originalBitrate", mf.BitRate, "originalFormat", mf.Suffix,
 			"selectedBitrate", bitRate, "selectedFormat", format)
+		if !source.DirectPlayAllowed {
+			return nil, fmt.Errorf("raw streaming is not available for segmented media %s", mf.ID)
+		}
 		f, err := os.Open(filePath)
 		if err != nil {
 			return nil, err
@@ -101,6 +117,7 @@ func (ms *mediaStreamer) NewStream(ctx context.Context, mf *model.MediaFile, req
 	job := &streamJob{
 		ms:         ms,
 		mf:         mf,
+		source:     source,
 		filePath:   filePath,
 		format:     format,
 		bitRate:    bitRate,

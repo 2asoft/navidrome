@@ -98,7 +98,7 @@ Done when:
 
 ## WI-020 - Stream source locator
 
-Status: todo; ready to implement
+Status: done
 Depends on: WI-010
 Primary files: new locator package, `core/stream/*`, `core/archiver.go`, `core/playback/mpv/track.go`, `server/nativeapi/inspect.go`
 
@@ -112,15 +112,15 @@ API changes:
 
 Tasks:
 
-- [ ] Implement locator for physical rows.
-- [ ] Implement locator for virtual segment rows.
-- [ ] Add locator tests for path resolution, segment validation, missing source, and direct-play policy.
-- [ ] Change `core/stream/media_streamer.go` raw and transcode paths to use `StreamSource`.
-- [ ] Change `core/stream/decider.go` probe path to use locator/source details.
-- [ ] Change `core/archiver.go` raw archive path to use streamer/locator instead of `os.Open(mf.AbsolutePath())`.
-- [ ] Change `core/playback/mpv/track.go` to use locator or a jukebox-specific stream/source command path.
-- [ ] Change `server/nativeapi/inspect.go` to decide whether inspect applies to source file or virtual track.
-- [ ] Review `MediaFile.AbsolutePath()` remaining callers; delete or rename if no valid display-only usage remains.
+- [x] Implement locator for physical rows.
+- [x] Implement locator for virtual segment rows.
+- [x] Add locator tests for path resolution, segment validation, missing source, and direct-play policy.
+- [x] Change `core/stream/media_streamer.go` raw and transcode paths to use `StreamSource`.
+- [x] Change `core/stream/decider.go` probe path to use locator/source details.
+- [x] Change `core/archiver.go` raw archive path to use streamer/locator instead of `os.Open(mf.AbsolutePath())`.
+- [x] Change `core/playback/mpv/track.go` to use locator or a jukebox-specific stream/source command path.
+- [x] Change `server/nativeapi/inspect.go` to decide whether inspect applies to source file or virtual track.
+- [x] Review `MediaFile.AbsolutePath()` remaining callers; remaining uses are locator internals, path display/export, lyrics/artwork, playlist import, scanner folder paths, or later OD-005/OD-006 work.
 
 Done when:
 
@@ -130,7 +130,7 @@ Done when:
 
 ## WI-030 - FFmpeg segment slicing
 
-Status: todo
+Status: todo; ready to implement
 Depends on: WI-020
 Primary files: `core/ffmpeg/ffmpeg.go`, `core/ffmpeg/ffmpeg_test.go`, test fakes
 

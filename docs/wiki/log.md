@@ -135,3 +135,42 @@ Unresolved:
 
 - WI-020 is next.
 - OD-005, OD-006, and OD-008 remain open for later protocol/provider work.
+
+## [2026-06-18] implementation | start WI-020 stream source locator
+
+Changed:
+
+- Marked WI-020 in progress before locator code changes.
+
+Sources:
+
+- Verified WI-010 commit `fdf3a289`.
+
+Pages touched:
+
+- [workitems](cue-virtual-tracks/workitems.md)
+
+Unresolved:
+
+- Locator API details will be implemented from [API plan](cue-virtual-tracks/api-plan.md#stream-locator-api).
+
+## [2026-06-18] implementation | complete WI-020 stream source locator
+
+Changed:
+
+- Marked WI-020 done after implementation and verification.
+- Marked WI-030 ready to implement.
+
+Sources:
+
+- Implementation files for WI-020.
+- Verification: `go test -tags netgo,sqlite_fts5 ./...` passed.
+
+Pages touched:
+
+- [workitems](cue-virtual-tracks/workitems.md)
+
+Unresolved:
+
+- Segment streams still need FFmpeg bounded slicing in WI-030.
+- OD-005 and OD-006 remain open for protocol/export path behavior.

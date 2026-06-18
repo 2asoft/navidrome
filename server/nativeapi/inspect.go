@@ -7,6 +7,7 @@ import (
 	"net/http"
 
 	"github.com/navidrome/navidrome/core"
+	"github.com/navidrome/navidrome/core/media"
 	"github.com/navidrome/navidrome/log"
 	"github.com/navidrome/navidrome/model"
 	"github.com/navidrome/navidrome/utils/req"
@@ -22,7 +23,11 @@ func doInspect(ctx context.Context, ds model.DataStore, id string) (*core.Inspec
 		return nil, model.ErrNotFound
 	}
 
-	return core.Inspect(file.AbsolutePath(), file.LibraryID, file.FolderID)
+	source, err := media.NewMediaLocator(ds).Locate(ctx, file)
+	if err != nil {
+		return nil, err
+	}
+	return core.Inspect(source.FilePath, file.LibraryID, file.FolderID)
 }
 
 func inspect(ds model.DataStore) http.HandlerFunc {
