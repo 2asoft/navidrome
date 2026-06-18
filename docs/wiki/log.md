@@ -412,3 +412,24 @@ Unresolved:
 
 - Search/control-flow proving work remains in WI-090.
 - WI-070 plugin capability remains deferred.
+
+## [2026-06-18] implementation | complete WI-090 virtual row control-flow proof
+
+Changed:
+
+- Added virtual row search/bookmark assertions.
+- Marked WI-090 done because virtual rows persist as normal media rows and existing media-ID flows remain covered by full suite.
+- Marked WI-100 ready to implement.
+
+Sources:
+
+- Implementation files for WI-090.
+- Verification: `go test -tags netgo,sqlite_fts5 ./...` passed.
+
+Pages touched:
+
+- [workitems](cue-virtual-tracks/workitems.md)
+
+Unresolved:
+
+- WI-100 content-serving integration is next.

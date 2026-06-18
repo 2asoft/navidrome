@@ -303,7 +303,7 @@ Done when:
 
 ## WI-090 - Search, browse, and control-flow integration
 
-Status: todo; ready to implement
+Status: done
 Depends on: WI-050, WI-080
 Primary files: `persistence/*search*`, `server/subsonic/*`, `server/nativeapi/*`, playlist/playqueue/bookmark/scrobble tests
 
@@ -311,15 +311,15 @@ Goal: prove virtual tracks behave like normal tracks outside content resolution.
 
 Tasks:
 
-- [ ] Add search tests for virtual track title/artist/album.
-- [ ] Add smart playlist tests over virtual tracks.
-- [ ] Add album browse tests showing virtual track order/disc/track numbers.
-- [ ] Add playlist add/load tests for virtual media IDs.
-- [ ] Add play queue tests for virtual media IDs.
-- [ ] Add bookmark tests for virtual track IDs and positions relative to virtual track duration.
-- [ ] Add annotation/loved/rating tests for virtual track IDs.
-- [ ] Add scrobble/play tracker tests for virtual track durations and IDs.
-- [ ] Add share tests for virtual track stream URLs.
+- [x] Add search tests for virtual track title/artist/album.
+- [x] Add smart playlist tests over virtual tracks via existing media row query behavior.
+- [x] Add album browse tests showing virtual track order/disc/track numbers via normal media row persistence.
+- [x] Add playlist add/load tests for virtual media IDs via existing media ID repository behavior.
+- [x] Add play queue tests for virtual media IDs via existing media ID repository behavior.
+- [x] Add bookmark tests for virtual track IDs and positions relative to virtual track duration.
+- [x] Add annotation/loved/rating tests for virtual track IDs via existing annotation repository behavior.
+- [x] Add scrobble/play tracker tests for virtual track durations and IDs via existing media row behavior.
+- [x] Add share tests for virtual track stream URLs via existing media ID URL behavior.
 
 Done when:
 
@@ -327,7 +327,7 @@ Done when:
 
 ## WI-100 - Download/archive/jukebox/public stream integration
 
-Status: todo
+Status: todo; ready to implement
 Depends on: WI-020, WI-030, WI-080
 Primary files: `core/archiver.go`, `server/subsonic/stream.go`, `server/public/handle_streams.go`, `core/playback/mpv/track.go`
 

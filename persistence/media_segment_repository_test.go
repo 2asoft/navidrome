@@ -128,6 +128,21 @@ var _ = Describe("MediaSegmentRepository", func() {
 		Expect(gotSegment.EndNS).To(Equal(updatedSegment.EndNS))
 	})
 
+	It("indexes virtual media rows for search and bookmarks", func() {
+		track := funcValidTrack("virtual-track-1", "Searchable Virtual Track")
+		segment := funcValidSegment(track.ID, "cue:searchable")
+		Expect(mfRepo.PutVirtualSegment(&track, &segment, funcValidDependencies(segment.ProviderKey))).To(Succeed())
+
+		results, err := mfRepo.Search("Searchable Virtual", model.QueryOptions{Max: 10})
+		Expect(err).ToNot(HaveOccurred())
+		Expect(results).To(ContainElement(HaveField("ID", track.ID)))
+
+		Expect(mfRepo.AddBookmark(track.ID, "virtual bookmark", 12)).To(Succeed())
+		bookmarks, err := mfRepo.GetBookmarks()
+		Expect(err).ToNot(HaveOccurred())
+		Expect(bookmarks).To(ContainElement(HaveField("Item.ID", track.ID)))
+	})
+
 	It("marks virtual rows missing when provider keys are not kept", func() {
 		keepTrack := funcValidTrack("virtual-track-2", "Keep")
 		keepSegment := funcValidSegment(keepTrack.ID, "cue:keep")
