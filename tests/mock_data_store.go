@@ -8,28 +8,30 @@ import (
 )
 
 type MockDataStore struct {
-	RealDS               model.DataStore
-	MockedLibrary        model.LibraryRepository
-	MockedFolder         model.FolderRepository
-	MockedGenre          model.GenreRepository
-	MockedAlbum          model.AlbumRepository
-	MockedArtist         model.ArtistRepository
-	MockedMediaFile      model.MediaFileRepository
-	MockedTag            model.TagRepository
-	MockedUser           model.UserRepository
-	MockedProperty       model.PropertyRepository
-	MockedPlayer         model.PlayerRepository
-	MockedPlaylist       model.PlaylistRepository
-	MockedPlayQueue      model.PlayQueueRepository
-	MockedShare          model.ShareRepository
-	MockedTranscoding    model.TranscodingRepository
-	MockedUserProps      model.UserPropsRepository
-	MockedScrobbleBuffer model.ScrobbleBufferRepository
-	MockedScrobble       model.ScrobbleRepository
-	MockedRadio          model.RadioRepository
-	MockedPlugin         model.PluginRepository
-	scrobbleBufferMu     sync.Mutex
-	repoMu               sync.Mutex
+	RealDS                       model.DataStore
+	MockedLibrary                model.LibraryRepository
+	MockedFolder                 model.FolderRepository
+	MockedGenre                  model.GenreRepository
+	MockedAlbum                  model.AlbumRepository
+	MockedArtist                 model.ArtistRepository
+	MockedMediaFile              model.MediaFileRepository
+	MockedMediaSegment           model.MediaSegmentRepository
+	MockedMediaSegmentDependency model.MediaSegmentDependencyRepository
+	MockedTag                    model.TagRepository
+	MockedUser                   model.UserRepository
+	MockedProperty               model.PropertyRepository
+	MockedPlayer                 model.PlayerRepository
+	MockedPlaylist               model.PlaylistRepository
+	MockedPlayQueue              model.PlayQueueRepository
+	MockedShare                  model.ShareRepository
+	MockedTranscoding            model.TranscodingRepository
+	MockedUserProps              model.UserPropsRepository
+	MockedScrobbleBuffer         model.ScrobbleBufferRepository
+	MockedScrobble               model.ScrobbleRepository
+	MockedRadio                  model.RadioRepository
+	MockedPlugin                 model.PluginRepository
+	scrobbleBufferMu             sync.Mutex
+	repoMu                       sync.Mutex
 
 	// GC tracking
 	GCCalled bool
@@ -101,6 +103,30 @@ func (db *MockDataStore) MediaFile(ctx context.Context) model.MediaFileRepositor
 		db.MockedMediaFile = CreateMockMediaFileRepo()
 	}
 	return db.MockedMediaFile
+}
+
+func (db *MockDataStore) MediaSegment(ctx context.Context) model.MediaSegmentRepository {
+	if db.MockedMediaSegment != nil {
+		return db.MockedMediaSegment
+	}
+	if db.RealDS != nil {
+		return db.RealDS.MediaSegment(ctx)
+	}
+	db.MockedMediaSegment = struct{ model.MediaSegmentRepository }{}
+	return db.MockedMediaSegment
+}
+
+func (db *MockDataStore) MediaSegmentDependency(ctx context.Context) model.MediaSegmentDependencyRepository {
+	if db.MockedMediaSegmentDependency != nil {
+		return db.MockedMediaSegmentDependency
+	}
+	if db.RealDS != nil {
+		return db.RealDS.MediaSegmentDependency(ctx)
+	}
+	db.MockedMediaSegmentDependency = struct {
+		model.MediaSegmentDependencyRepository
+	}{}
+	return db.MockedMediaSegmentDependency
 }
 
 func (db *MockDataStore) Genre(ctx context.Context) model.GenreRepository {

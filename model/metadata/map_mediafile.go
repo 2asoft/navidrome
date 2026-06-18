@@ -17,6 +17,7 @@ func (md Metadata) ToMediaFile(libID int, folderID string) model.MediaFile {
 	mf := model.MediaFile{
 		LibraryID: libID,
 		FolderID:  folderID,
+		MediaKind: model.MediaKindPhysical,
 		Tags:      maps.Clone(md.tags),
 	}
 

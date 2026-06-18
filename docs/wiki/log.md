@@ -96,3 +96,42 @@ Accepted decisions:
 Unresolved:
 
 - OD-005, OD-006, and OD-008 remain open for later workitems and do not block WI-010.
+
+## [2026-06-18] implementation | start WI-010 data model and migrations
+
+Changed:
+
+- Marked WI-010 in progress before modifying code.
+
+Sources:
+
+- User prompt on 2026-06-18: "implement the entire plan".
+
+Pages touched:
+
+- [workitems](cue-virtual-tracks/workitems.md)
+
+Unresolved:
+
+- Implementation begins with WI-010 only. Later workitems remain todo until WI-010 is verified and committed.
+
+## [2026-06-18] implementation | complete WI-010 data model and migrations
+
+Changed:
+
+- Marked WI-010 done after implementation and verification.
+- Marked WI-020 ready to implement.
+
+Sources:
+
+- Implementation files for WI-010.
+- Verification: `go test -tags netgo,sqlite_fts5 ./...` passed.
+
+Pages touched:
+
+- [workitems](cue-virtual-tracks/workitems.md)
+
+Unresolved:
+
+- WI-020 is next.
+- OD-005, OD-006, and OD-008 remain open for later protocol/provider work.

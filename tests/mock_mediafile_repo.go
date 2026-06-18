@@ -110,14 +110,28 @@ func (m *MockMediaFileRepo) GetRandom(qo ...model.QueryOptions) (model.MediaFile
 }
 
 func (m *MockMediaFileRepo) Put(mf *model.MediaFile) error {
+	return m.PutPhysical(mf)
+}
+
+func (m *MockMediaFileRepo) PutPhysical(mf *model.MediaFile) error {
 	if m.Err {
 		return errors.New("error")
 	}
 	if mf.ID == "" {
 		mf.ID = id.NewRandom()
 	}
+	if mf.MediaKind == "" {
+		mf.MediaKind = model.MediaKindPhysical
+	}
 	m.Data[mf.ID] = mf
 	return nil
+}
+
+func (m *MockMediaFileRepo) PutVirtualSegment(mf *model.MediaFile, _ *model.MediaSegment, _ []model.MediaSegmentDependency) error {
+	if mf.MediaKind == "" {
+		mf.MediaKind = model.MediaKindVirtualSegment
+	}
+	return m.PutPhysical(mf)
 }
 
 func (m *MockMediaFileRepo) UpdateProbeData(id string, data string) error {

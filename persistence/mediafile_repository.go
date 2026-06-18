@@ -153,6 +153,13 @@ func (r *mediaFileRepository) Exists(id string) (bool, error) {
 }
 
 func (r *mediaFileRepository) Put(m *model.MediaFile) error {
+	return r.PutPhysical(m)
+}
+
+func (r *mediaFileRepository) PutPhysical(m *model.MediaFile) error {
+	if m.MediaKind == "" {
+		m.MediaKind = model.MediaKindPhysical
+	}
 	if m.CreatedAt.IsZero() {
 		m.CreatedAt = time.Now()
 	}
@@ -162,6 +169,34 @@ func (r *mediaFileRepository) Put(m *model.MediaFile) error {
 	}
 	m.ID = id
 	return r.updateParticipants(m.ID, m.Participants)
+}
+
+func (r *mediaFileRepository) PutVirtualSegment(m *model.MediaFile, segment *model.MediaSegment, dependencies []model.MediaSegmentDependency) error {
+	m.MediaKind = model.MediaKindVirtualSegment
+	existing, err := newMediaSegmentRepository(r.ctx, r.db).FindByProvider(segment.ProviderName, segment.LibraryID, []string{segment.ProviderKey})
+	if err != nil {
+		return err
+	}
+	if len(existing) > 0 {
+		m.ID = existing[0].MediaFileID
+	}
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = time.Now()
+	}
+	id, err := r.put(m.ID, &dbMediaFile{MediaFile: m})
+	if err != nil {
+		return err
+	}
+	m.ID = id
+	segment.MediaFileID = id
+	segment.LibraryID = m.LibraryID
+	if err := r.updateParticipants(m.ID, m.Participants); err != nil {
+		return err
+	}
+	if err := newMediaSegmentRepository(r.ctx, r.db).Put(segment); err != nil {
+		return err
+	}
+	return newMediaSegmentDependencyRepository(r.ctx, r.db).PutMany(dependencies)
 }
 
 func (r *mediaFileRepository) UpdateProbeData(id string, data string) error {

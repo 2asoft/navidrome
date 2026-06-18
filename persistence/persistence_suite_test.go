@@ -32,6 +32,9 @@ func TestPersistence(t *testing.T) {
 
 func mf(mf model.MediaFile) model.MediaFile {
 	mf.Tags = model.Tags{}
+	if mf.MediaKind == "" {
+		mf.MediaKind = model.MediaKindPhysical
+	}
 	mf.LibraryID = 1
 	mf.LibraryPath = "music" // Default folder
 	mf.LibraryName = "Music Library"

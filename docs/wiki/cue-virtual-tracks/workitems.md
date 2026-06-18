@@ -63,7 +63,7 @@ Done when:
 
 ## WI-010 - Data model and migrations
 
-Status: todo; ready to implement
+Status: done
 Depends on: WI-001
 Primary files: `model/mediafile.go`, new `model/media_segment*.go`, `model/datastore.go`, `db/migrations/*`, `persistence/*`
 
@@ -79,16 +79,16 @@ API changes:
 
 Tasks:
 
-- [ ] Add model types and validation methods.
-- [ ] Add migration for `media_file.media_kind`.
-- [ ] Add `media_segment` table and indexes.
-- [ ] Add `media_segment_dependency` table and indexes.
-- [ ] Implement persistence repositories.
-- [ ] Update `persistence.NewDataStore`/factory wiring.
-- [ ] Update existing tests/fakes to include new datastore methods.
-- [ ] Add migration tests or equivalent schema verification.
-- [ ] Update scanner persistence to set `MediaKindPhysical` for existing physical imports.
-- [ ] Remove internal assumptions that `media_file.path` uniquely identifies all track rows.
+- [x] Add model types and validation methods.
+- [x] Add migration for `media_file.media_kind`.
+- [x] Add `media_segment` table and indexes.
+- [x] Add `media_segment_dependency` table and indexes.
+- [x] Implement persistence repositories.
+- [x] Update `persistence.NewDataStore`/factory wiring.
+- [x] Update existing tests/fakes to include new datastore methods.
+- [x] Add migration tests or equivalent schema verification via repository and full test migration setup.
+- [x] Update scanner persistence to set `MediaKindPhysical` for existing physical imports.
+- [x] Remove internal assumptions that `media_file.path` uniquely identifies all track rows for virtual upsert by adding `PutPhysical` and `PutVirtualSegment` identities.
 
 Done when:
 
@@ -98,7 +98,7 @@ Done when:
 
 ## WI-020 - Stream source locator
 
-Status: todo
+Status: todo; ready to implement
 Depends on: WI-010
 Primary files: new locator package, `core/stream/*`, `core/archiver.go`, `core/playback/mpv/track.go`, `server/nativeapi/inspect.go`
 

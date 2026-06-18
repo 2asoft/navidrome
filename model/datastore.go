@@ -26,6 +26,8 @@ type DataStore interface {
 	Album(ctx context.Context) AlbumRepository
 	Artist(ctx context.Context) ArtistRepository
 	MediaFile(ctx context.Context) MediaFileRepository
+	MediaSegment(ctx context.Context) MediaSegmentRepository
+	MediaSegmentDependency(ctx context.Context) MediaSegmentDependencyRepository
 	Genre(ctx context.Context) GenreRepository
 	Tag(ctx context.Context) TagRepository
 	Playlist(ctx context.Context) PlaylistRepository

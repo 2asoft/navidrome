@@ -33,6 +33,14 @@ func (s *SQLStore) MediaFile(ctx context.Context) model.MediaFileRepository {
 	return NewMediaFileRepository(ctx, s.getDBXBuilder())
 }
 
+func (s *SQLStore) MediaSegment(ctx context.Context) model.MediaSegmentRepository {
+	return newMediaSegmentRepository(ctx, s.getDBXBuilder())
+}
+
+func (s *SQLStore) MediaSegmentDependency(ctx context.Context) model.MediaSegmentDependencyRepository {
+	return newMediaSegmentDependencyRepository(ctx, s.getDBXBuilder())
+}
+
 func (s *SQLStore) Library(ctx context.Context) model.LibraryRepository {
 	return NewLibraryRepository(ctx, s.getDBXBuilder())
 }
