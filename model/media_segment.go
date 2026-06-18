@@ -73,6 +73,7 @@ type MediaSegmentRepository interface {
 	FindByProvider(providerName string, libraryID int, providerKeys []string) ([]MediaSegment, error)
 	Delete(mediaFileID string) error
 	DeleteByProviderKeys(providerName string, libraryID int, providerKeys []string) error
+	MarkMissingProviderKeys(providerName string, libraryID int, providerKeys []string) error
 	MarkMissingExceptProviderKeys(providerName string, libraryID int, keepProviderKeys []string) error
 }
 

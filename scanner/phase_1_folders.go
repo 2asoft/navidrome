@@ -8,6 +8,8 @@ import (
 	"maps"
 	"path"
 	"slices"
+	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -20,6 +22,7 @@ import (
 	"github.com/navidrome/navidrome/core/storage"
 	"github.com/navidrome/navidrome/log"
 	"github.com/navidrome/navidrome/model"
+	"github.com/navidrome/navidrome/model/id"
 	"github.com/navidrome/navidrome/model/metadata"
 	"github.com/navidrome/navidrome/utils"
 	"github.com/navidrome/navidrome/utils/pl"
@@ -125,6 +128,7 @@ func (j *scanJob) createFolderEntry(path string) *folderEntry {
 type phaseFolders struct {
 	jobs             []*scanJob
 	ds               model.DataStore
+	providers        []VirtualTrackProvider
 	ctx              context.Context
 	state            *scanState
 	prevAlbumPIDConf string
@@ -217,12 +221,14 @@ func (p *phaseFolders) processFolder(entry *folderEntry) (*folderEntry, error) {
 		return entry, err
 	}
 	dbTracks := make(map[string]*model.MediaFile)
+	allDBTracks := make(map[string]*model.MediaFile)
 	for mf, err := range cursor {
 		if err != nil {
 			log.Error(p.ctx, "Scanner: Error loading mediafiles from DB", "folder", entry.path, err)
 			return entry, err
 		}
 		dbTracks[mf.Path] = &mf
+		allDBTracks[mf.Path] = &mf
 	}
 
 	// Get list of files to import, based on modtime (or all if fullScan),
@@ -259,6 +265,15 @@ func (p *phaseFolders) processFolder(entry *folderEntry) (*folderEntry, error) {
 			return entry, nil
 		}
 
+	}
+
+	if err := p.discoverVirtualTracks(entry, allDBTracks); err != nil {
+		log.Warn(p.ctx, "Scanner: Error discovering virtual tracks", "folder", entry.path, err)
+		p.state.sendWarning(fmt.Sprintf("Error discovering virtual tracks in %s: %v", entry.path, err))
+		return entry, nil
+	}
+
+	if len(entry.tracks) > 0 {
 		p.createAlbumsFromMediaFiles(entry)
 		p.createArtistsFromMediaFiles(entry)
 	}
@@ -303,6 +318,224 @@ func (p *phaseFolders) loadTagsFromFiles(entry *folderEntry, toImport map[string
 	entry.tracks = tracks
 	entry.tags = slices.Collect(maps.Values(uniqueTags))
 	return nil
+}
+
+func (p *phaseFolders) discoverVirtualTracks(entry *folderEntry, dbTracks map[string]*model.MediaFile) error {
+	if len(p.providers) == 0 {
+		return nil
+	}
+	folder := entry.toFolder()
+	files := entry.providerFolderFiles()
+	files = append(files, entry.audioFolderFiles()...)
+	entry.hideSourcePaths = make(map[string]struct{})
+	seenByProvider := make(map[string][]string)
+
+	for _, provider := range p.providers {
+		resp, err := provider.Discover(p.ctx, DiscoverRequest{
+			Library: entry.job.lib,
+			Folder:  *folder,
+			Files:   files,
+			Audio:   map[string]metadata.Metadata{},
+		})
+		if err != nil {
+			return fmt.Errorf("provider %s: %w", provider.Name(), err)
+		}
+		if resp == nil {
+			continue
+		}
+		for _, warning := range resp.Warnings {
+			p.state.sendWarning(warning)
+		}
+		entry.providerDeps = append(entry.providerDeps, resp.Dependencies...)
+		for _, vt := range resp.Tracks {
+			track, segment, err := virtualTrackToModels(entry, provider, vt)
+			if err != nil {
+				p.state.sendWarning(fmt.Sprintf("Ignoring virtual track from provider %s in %s: %v", provider.Name(), entry.path, err))
+				continue
+			}
+			entry.virtualTracks = append(entry.virtualTracks, track)
+			entry.segments = append(entry.segments, segment)
+			seenByProvider[provider.Name()] = append(seenByProvider[provider.Name()], vt.ProviderKey)
+			if vt.HideSourceTrack {
+				entry.hideSourcePaths[segment.SourcePath] = struct{}{}
+			}
+		}
+	}
+
+	if len(entry.virtualTracks) > 0 {
+		entry.tracks = append(entry.tracks, entry.virtualTracks...)
+		entry.removeCurrentVirtualTracksFromMissing()
+	}
+	for sourcePath := range entry.hideSourcePaths {
+		for i := range entry.tracks {
+			if entry.tracks[i].Path == sourcePath && entry.tracks[i].IsPhysical() {
+				entry.tracks[i].Missing = true
+			}
+		}
+		if dbTrack := dbTracks[sourcePath]; dbTrack != nil {
+			entry.missingTracks = append(entry.missingTracks, dbTrack)
+		}
+	}
+	entry.staleProviderKeys = make(map[string][]string)
+	for _, provider := range p.providers {
+		stale, err := p.staleProviderKeys(entry, provider.Name(), seenByProvider[provider.Name()])
+		if err != nil {
+			return err
+		}
+		if len(stale) > 0 {
+			entry.staleProviderKeys[provider.Name()] = stale
+		}
+	}
+	return nil
+}
+
+func (f *folderEntry) removeCurrentVirtualTracksFromMissing() {
+	if len(f.missingTracks) == 0 || len(f.virtualTracks) == 0 {
+		return
+	}
+	current := make(map[string]struct{}, len(f.virtualTracks))
+	for _, track := range f.virtualTracks {
+		current[track.ID] = struct{}{}
+	}
+	f.missingTracks = slices.DeleteFunc(f.missingTracks, func(track *model.MediaFile) bool {
+		_, ok := current[track.ID]
+		return ok
+	})
+}
+
+func (p *phaseFolders) staleProviderKeys(entry *folderEntry, providerName string, keepProviderKeys []string) ([]string, error) {
+	deps, err := p.ds.MediaSegmentDependency(p.ctx).FindByFolder(entry.job.lib.ID, entry.path)
+	if err != nil {
+		return nil, err
+	}
+	keep := make(map[string]struct{}, len(keepProviderKeys))
+	for _, key := range keepProviderKeys {
+		keep[key] = struct{}{}
+	}
+	stale := make(map[string]struct{})
+	for _, dep := range deps {
+		if dep.ProviderName != providerName {
+			continue
+		}
+		if _, ok := keep[dep.ProviderKey]; !ok {
+			stale[dep.ProviderKey] = struct{}{}
+		}
+	}
+	return slices.Collect(maps.Keys(stale)), nil
+}
+
+func (f *folderEntry) providerFolderFiles() []FolderFile {
+	files := make([]FolderFile, 0, len(f.providerFiles))
+	for _, file := range f.providerFiles {
+		files = append(files, folderFileFromProviderDependency(file))
+	}
+	slices.SortFunc(files, func(a, b FolderFile) int { return strings.Compare(a.Path, b.Path) })
+	return files
+}
+
+func (f *folderEntry) audioFolderFiles() []FolderFile {
+	files := make([]FolderFile, 0, len(f.audioFiles))
+	for name, entry := range f.audioFiles {
+		info, err := entry.Info()
+		if err != nil {
+			continue
+		}
+		files = append(files, FolderFile{Path: path.Join(f.path, name), Name: name, Ext: strings.ToLower(path.Ext(name)), Size: info.Size(), ModTime: info.ModTime(), Kind: FolderFileAudio})
+	}
+	slices.SortFunc(files, func(a, b FolderFile) int { return strings.Compare(a.Path, b.Path) })
+	return files
+}
+
+func folderFileFromProviderDependency(file ProviderDependencyFile) FolderFile {
+	ff := FolderFile{Path: file.Path, Name: file.Name, Ext: file.Ext, Kind: FolderFileProviderDependency}
+	if file.Info != nil {
+		ff.Size = file.Info.Size()
+		ff.ModTime = file.Info.ModTime()
+	}
+	return ff
+}
+
+func virtualTrackToModels(entry *folderEntry, provider VirtualTrackProvider, vt VirtualTrack) (model.MediaFile, model.MediaSegment, error) {
+	if vt.ProviderKey == "" {
+		return model.MediaFile{}, model.MediaSegment{}, fmt.Errorf("provider key is required")
+	}
+	if !isLibraryRelativeVirtualPath(vt.SourcePath) {
+		return model.MediaFile{}, model.MediaSegment{}, fmt.Errorf("source path must be library-relative")
+	}
+	if vt.End <= vt.Start {
+		return model.MediaFile{}, model.MediaSegment{}, fmt.Errorf("virtual track end must be after start")
+	}
+	trackNumber := firstRawTagInt(vt.Tags, model.TagTrackNumber)
+	track := model.MediaFile{
+		ID:          id.NewHash("virtual", provider.Name(), strconv.Itoa(entry.job.lib.ID), vt.ProviderKey),
+		LibraryID:   entry.job.lib.ID,
+		FolderID:    entry.id,
+		MediaKind:   model.MediaKindVirtualSegment,
+		Path:        vt.SourcePath + "#" + provider.Name() + "/" + vt.ProviderKey,
+		Title:       firstRawTag(vt.Tags, model.TagTitle, vt.ProviderKey),
+		Album:       firstRawTag(vt.Tags, model.TagAlbum, consts.UnknownAlbum),
+		Artist:      firstRawTag(vt.Tags, model.TagTrackArtist, consts.UnknownArtist),
+		TrackNumber: trackNumber,
+		Duration:    float32((vt.End - vt.Start).Seconds()),
+		Suffix:      strings.TrimPrefix(path.Ext(vt.SourcePath), "."),
+		UpdatedAt:   time.Now(),
+		Tags:        model.Tags{},
+	}
+	track.Participants = model.Participants{}
+	artist := model.Artist{ID: id.NewHash("artist", strings.ToLower(track.Artist)), Name: track.Artist}
+	track.Participants.Add(model.RoleArtist, artist)
+	track.ArtistID = artist.ID
+	albumArtistName := firstRawTag(vt.Tags, model.TagAlbumArtist, track.Artist)
+	albumArtist := model.Artist{ID: id.NewHash("artist", strings.ToLower(albumArtistName)), Name: albumArtistName}
+	track.Participants.Add(model.RoleAlbumArtist, albumArtist)
+	track.AlbumArtist = albumArtist.Name
+	track.AlbumArtistID = albumArtist.ID
+	track.OrderTitle = strings.ToLower(track.Title)
+	track.OrderAlbumName = strings.ToLower(track.Album)
+	track.OrderArtistName = strings.ToLower(track.Artist)
+	track.OrderAlbumArtistName = strings.ToLower(track.AlbumArtist)
+	track.AlbumID = id.NewHash("album", strings.ToLower(track.AlbumArtist), strings.ToLower(track.Album))
+	segment := model.MediaSegment{
+		MediaFileID:     track.ID,
+		LibraryID:       entry.job.lib.ID,
+		SourcePath:      vt.SourcePath,
+		StartNS:         vt.Start.Nanoseconds(),
+		EndNS:           vt.End.Nanoseconds(),
+		StartFrame75:    vt.StartFrame75,
+		EndFrame75:      vt.EndFrame75,
+		ProviderName:    provider.Name(),
+		ProviderKey:     vt.ProviderKey,
+		ProviderVersion: provider.Version(),
+		ProviderData:    vt.ProviderData,
+	}
+	if err := segment.Validate(); err != nil {
+		return model.MediaFile{}, model.MediaSegment{}, err
+	}
+	return track, segment, nil
+}
+
+func firstRawTagInt(tags model.RawTags, tag model.TagName) int {
+	value := firstRawTag(tags, tag, "")
+	if value == "" {
+		return 0
+	}
+	parsed, err := strconv.Atoi(value)
+	if err != nil {
+		return 0
+	}
+	return parsed
+}
+
+func firstRawTag(tags model.RawTags, tag model.TagName, fallback string) string {
+	values := tags[string(tag)]
+	if len(values) == 0 || strings.TrimSpace(values[0]) == "" {
+		return fallback
+	}
+	return values[0]
+}
+
+func isLibraryRelativeVirtualPath(p string) bool {
+	return p != "" && !path.IsAbs(p) && path.Clean(p) != "." && path.Clean(p) != ".." && !strings.HasPrefix(path.Clean(p), "../")
 }
 
 // createAlbumsFromMediaFiles groups the entry's tracks by album ID and creates albums
@@ -388,10 +621,24 @@ func (p *phaseFolders) persistChanges(entry *folderEntry) (*folderEntry, error) 
 		}
 
 		// Save all tracks to DB
+		segmentsByMediaID := slice.ToMap(entry.segments, func(s model.MediaSegment) (string, model.MediaSegment) { return s.MediaFileID, s })
 		for i := range entry.tracks {
-			err = mfRepo.Put(&entry.tracks[i])
+			if entry.tracks[i].IsVirtualSegment() {
+				segment := segmentsByMediaID[entry.tracks[i].ID]
+				err = mfRepo.PutVirtualSegment(&entry.tracks[i], &segment, entry.providerDeps)
+			} else {
+				err = mfRepo.Put(&entry.tracks[i])
+			}
 			if err != nil {
 				log.Error(p.ctx, "Scanner: Error persisting mediafile to DB", "folder", entry.path, "track", entry.tracks[i], err)
+				return err
+			}
+		}
+
+		for providerName, providerKeys := range entry.staleProviderKeys {
+			err = tx.MediaSegment(p.ctx).MarkMissingProviderKeys(providerName, entry.job.lib.ID, providerKeys)
+			if err != nil {
+				log.Error(p.ctx, "Scanner: Error marking stale virtual tracks", "folder", entry.path, "provider", providerName, err)
 				return err
 			}
 		}

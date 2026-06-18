@@ -25,8 +25,11 @@ func (r fakeSegmentRepo) GetByMediaFileIDs([]string) (map[string]model.MediaSegm
 func (r fakeSegmentRepo) FindByProvider(string, int, []string) ([]model.MediaSegment, error) {
 	return nil, nil
 }
-func (r fakeSegmentRepo) Delete(string) error                                       { return nil }
-func (r fakeSegmentRepo) DeleteByProviderKeys(string, int, []string) error          { return nil }
+func (r fakeSegmentRepo) Delete(string) error                              { return nil }
+func (r fakeSegmentRepo) DeleteByProviderKeys(string, int, []string) error { return nil }
+func (r fakeSegmentRepo) MarkMissingProviderKeys(string, int, []string) error {
+	return nil
+}
 func (r fakeSegmentRepo) MarkMissingExceptProviderKeys(string, int, []string) error { return nil }
 
 func TestLocatorLocatesPhysicalMedia(t *testing.T) {

@@ -153,6 +153,17 @@ func (r *mediaSegmentRepository) DeleteByProviderKeys(providerName string, libra
 	})
 }
 
+func (r *mediaSegmentRepository) MarkMissingProviderKeys(providerName string, libraryID int, providerKeys []string) error {
+	if len(providerKeys) == 0 {
+		return nil
+	}
+	_, err := r.executeSQL(Update("media_file").
+		Set("missing", true).
+		Set("updated_at", time.Now()).
+		Where(Expr("id in (select media_file_id from media_segment where provider_name = ? and library_id = ? and provider_key in ("+placeholders(len(providerKeys))+"))", append([]any{providerName, libraryID}, stringsToAny(providerKeys)...)...)))
+	return err
+}
+
 func (r *mediaSegmentRepository) MarkMissingExceptProviderKeys(providerName string, libraryID int, keepProviderKeys []string) error {
 	where := "provider_name = ? and library_id = ?"
 	args := []any{providerName, libraryID}
@@ -167,6 +178,14 @@ func (r *mediaSegmentRepository) MarkMissingExceptProviderKeys(providerName stri
 		Set("updated_at", time.Now()).
 		Where(Expr("id in (select media_file_id from media_segment where "+where+")", args...)))
 	return err
+}
+
+func stringsToAny(values []string) []any {
+	args := make([]any, len(values))
+	for i, value := range values {
+		args[i] = value
+	}
+	return args
 }
 
 func placeholders(count int) string {

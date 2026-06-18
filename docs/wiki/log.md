@@ -290,3 +290,25 @@ Pages touched:
 Unresolved:
 
 - Provider manager, fake provider scan flow, virtual row conversion/persistence, stale marking, and source hiding remain in WI-050.
+
+## [2026-06-18] implementation | complete WI-050 scanner dependency substrate
+
+Changed:
+
+- Completed WI-050 provider flow tasks.
+- Added fake provider test coverage for warnings, virtual track conversion, stale key detection, dependency capture, and source hiding.
+- Added repository API for marking stale provider keys.
+- Marked WI-060 ready to implement.
+
+Sources:
+
+- Implementation files for WI-050 provider flow.
+- Verification: `go test -tags netgo,sqlite_fts5 ./...` passed.
+
+Pages touched:
+
+- [workitems](cue-virtual-tracks/workitems.md)
+
+Unresolved:
+
+- WI-060 raw embedded tag input is next.

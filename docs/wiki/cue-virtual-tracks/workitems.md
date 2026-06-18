@@ -186,7 +186,7 @@ Done when:
 
 ## WI-050 - Scanner dependency substrate
 
-Status: in_progress
+Status: done
 Depends on: WI-010
 Primary files: `scanner/walk_dir_tree.go`, `scanner/folder_entry.go`, `scanner/phase_1_folders.go`, scanner tests
 
@@ -203,12 +203,12 @@ Tasks:
 - [x] Add `providerFiles`/dependency fields to `folderEntry`.
 - [x] Include provider dependency files in folder hash.
 - [x] Add tests that `.cue` or provider-declared files affect folder hash.
-- [ ] Add provider manager interface with in-memory fake provider tests.
-- [ ] Ensure provider warnings call scanner warning path.
-- [ ] Convert provider tracks to model rows using existing metadata mapping where possible.
-- [ ] Persist virtual tracks, segments, dependencies transactionally.
-- [ ] Mark/delete stale virtual rows for provider outputs no longer emitted.
-- [ ] Ensure physical rows are hidden/skipped when provider output exists, per accepted [OD-003](open-decisions.md#od-003-hide-source-track-default).
+- [x] Add provider manager interface with in-memory fake provider tests.
+- [x] Ensure provider warnings call scanner warning path.
+- [x] Convert provider tracks to model rows using existing metadata mapping where possible.
+- [x] Persist virtual tracks, segments, dependencies transactionally.
+- [x] Mark/delete stale virtual rows for provider outputs no longer emitted.
+- [x] Ensure physical rows are hidden/skipped when provider output exists, per accepted [OD-003](open-decisions.md#od-003-hide-source-track-default).
 
 Done when:
 
@@ -218,7 +218,7 @@ Done when:
 
 ## WI-060 - Embedded raw tag provider input
 
-Status: todo
+Status: todo; ready to implement
 Depends on: WI-050
 Primary files: `model/metadata/metadata.go`, extractors, scanner provider input tests
 

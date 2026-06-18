@@ -32,28 +32,30 @@ func newFolderEntry(job *scanJob, id, path string, updTime time.Time, hash strin
 }
 
 type folderEntry struct {
-	job             *scanJob
-	elapsed         chrono.Meter
-	path            string    // Full path
-	id              string    // DB ID
-	modTime         time.Time // From FS
-	updTime         time.Time // from DB
-	audioFiles      map[string]fs.DirEntry
-	imageFiles      map[string]fs.DirEntry
-	providerFiles   map[string]ProviderDependencyFile
-	providerDeps    []model.MediaSegmentDependency
-	virtualTracks   model.MediaFiles
-	segments        []model.MediaSegment
-	numPlaylists    int
-	numSubFolders   int
-	imagesUpdatedAt time.Time
-	prevHash        string // Previous hash from DB
-	tracks          model.MediaFiles
-	albums          model.Albums
-	albumIDMap      map[string]string
-	artists         model.Artists
-	tags            model.TagList
-	missingTracks   []*model.MediaFile
+	job               *scanJob
+	elapsed           chrono.Meter
+	path              string    // Full path
+	id                string    // DB ID
+	modTime           time.Time // From FS
+	updTime           time.Time // from DB
+	audioFiles        map[string]fs.DirEntry
+	imageFiles        map[string]fs.DirEntry
+	providerFiles     map[string]ProviderDependencyFile
+	providerDeps      []model.MediaSegmentDependency
+	virtualTracks     model.MediaFiles
+	segments          []model.MediaSegment
+	numPlaylists      int
+	numSubFolders     int
+	imagesUpdatedAt   time.Time
+	prevHash          string // Previous hash from DB
+	tracks            model.MediaFiles
+	albums            model.Albums
+	albumIDMap        map[string]string
+	artists           model.Artists
+	tags              model.TagList
+	missingTracks     []*model.MediaFile
+	hideSourcePaths   map[string]struct{}
+	staleProviderKeys map[string][]string
 }
 
 func (f *folderEntry) hasNoFiles() bool {
