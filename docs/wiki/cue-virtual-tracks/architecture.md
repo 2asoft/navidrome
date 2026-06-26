@@ -27,6 +27,8 @@ Sources: [evidence](evidence.md), [overview](overview.md)
 7. Scanner dependency hashes include every file whose content changes provider output.
 8. Malformed provider input creates warnings and skipped virtual rows, not panics.
 9. Internal API compatibility is not preserved; all repo callers migrate when APIs change.
+10. When a provider emits at least one valid virtual track for a source file and requests source hiding, that source file is claimed by provider output: scanner must not import the physical source as a current user-visible track in the same scan. Existing physical rows for claimed sources may be marked missing to preserve lifecycle/reference semantics, but they must not contribute to current albums, artists, search, browse, or API results.
+11. Virtual and physical rows must share artist identity rules. A provider-origin track and a normal audio-file track with the same normalized artist name must reference the same `artist.id`; provider origin must never be encoded into artist identity.
 
 ## Data model
 
@@ -101,16 +103,23 @@ Target flow:
 1. Walk folder and classify files.
 2. Build folder entry with audio files, image files, playlists, and provider dependency candidates.
 3. Read audio tags for import candidates.
-4. Build physical media rows from metadata.
+4. Build physical media candidates from metadata, but do not yet append them to the final current track set.
 5. Invoke virtual track provider manager with:
    - library and folder identity
    - folder file inventory
    - audio metadata for candidate source files
    - selected sidecar file contents or handles according to provider declarations
 6. Provider returns virtual track descriptions, dependencies, and warnings.
-7. Scanner converts provider output to `model.MediaFile` + `model.MediaSegment` rows.
-8. Scanner persists physical rows, virtual rows, segment rows, dependencies, albums, artists, tags.
-9. Scanner marks missing/stale virtual rows for provider keys no longer emitted; deletion/GC follows existing missing-media semantics where possible.
+7. Scanner converts valid provider output to `model.MediaFile` + `model.MediaSegment` rows.
+8. Scanner derives claimed source paths from valid virtual tracks whose provider output requests source hiding.
+9. Scanner builds the final current track set from:
+   - physical candidates whose paths are not claimed by valid provider output
+   - all valid virtual tracks
+10. Scanner maps virtual track metadata through the same artist identity normalization used for physical metadata, including artist IDs, album artist IDs, order/sort names, and participant roles.
+11. Scanner derives tags, albums, artists, and participant joins only from that final current track set.
+12. Scanner persists unclaimed physical rows, virtual rows, segment rows, dependencies, albums, artists, and tags.
+13. Scanner marks existing physical rows for claimed sources missing; it does not create a new physical row for a claimed source that was not already in the DB.
+14. Scanner marks missing/stale virtual rows for provider keys no longer emitted; deletion/GC follows existing missing-media semantics where possible.
 
 ## Streaming workflow
 
@@ -179,7 +188,11 @@ Sidecar CUE:
 
 Accepted product behavior:
 
-- Hide backing source row when one or more valid virtual tracks are emitted for the same source.
+- Valid provider output claims its backing source when `HideSourceTrack` is set. Claimed sources are source files only, not current user-visible tracks.
+- Virtual track artist identity must be source-agnostic and match physical track identity for the same normalized artist names.
+- Scanner suppresses physical import for claimed sources in the same scan, so the physical source cannot create a duplicate album/search result before missing-row reconciliation.
+- Existing DB rows for claimed physical sources are marked missing for lifecycle/reference preservation; no new physical row is created for a claimed source.
+- If provider input is absent or emits no valid tracks, the audio file imports as a normal physical track and provider warnings explain malformed/unsupported input.
 - Track pregap handling follows common player behavior: `INDEX 00` belongs to previous track.
 
 Later API-facing decisions remain tracked in [open decisions](open-decisions.md).

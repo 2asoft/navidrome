@@ -9,7 +9,7 @@ Accepted by user on 2026-06-18:
 
 - OD-001: use separate `media_segment` table.
 - OD-002: use `core/media.MediaLocator`.
-- OD-003: hide source track by default.
+- OD-003: provider output claims and suppresses source track by default.
 - OD-004: attach `INDEX 00` pregap to previous track.
 - OD-007: mark virtual rows missing first, then use GC semantics where possible.
 - OD-009: store nanoseconds plus optional CUE 75fps frame fields.
@@ -62,16 +62,16 @@ Rationale: locating playable content is used by streaming, archive, jukebox, and
 ## OD-003 - Hide source track default
 
 Status: accepted
-Blocks: none; unblocks WI-050/WI-080 source visibility work
+Blocks: none; unblocks WI-050/WI-080 source visibility work and WI-200 source-claim suppression
 Owner: product/maintainer decision
 Deadline: before source hiding implementation
 
-Question: when valid virtual tracks are emitted for a source file, should the backing physical track remain visible?
+Question: when valid virtual tracks are emitted for a source file, should the backing physical track remain visible or be imported as a current track?
 
 Options:
 
-1. Hide backing source by default.
-   - Pros: avoids duplicate album rows/tracks.
+1. Provider output claims and suppresses the backing source by default.
+   - Pros: avoids duplicate album rows/tracks in the same scan and keeps one user-visible representation.
    - Cons: users cannot play whole album as one track through normal browse.
 2. Show both.
    - Pros: preserves full-file play fallback.
@@ -80,9 +80,9 @@ Options:
    - Pros: flexible.
    - Cons: more config and test matrix.
 
-Accepted decision: hide backing source by default when valid virtual tracks are emitted.
+Accepted decision: valid provider output claims the backing source by default. Scanner must suppress physical import for claimed source paths in the final current track set. Existing physical DB rows for claimed sources are marked missing for lifecycle/reference preservation; absent physical rows are not created.
 
-Rationale: avoids duplicate album/search results and keeps virtual tracks as the user-visible representation.
+Rationale: avoids duplicate album/search results during the same scan and keeps virtual tracks as the user-visible representation. Marking existing rows missing is only lifecycle/reference behavior, not a permission to include the physical source in derived album/artist/search state.
 
 ## OD-004 - Pregap policy
 

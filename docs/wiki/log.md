@@ -672,3 +672,93 @@ Changed:
 - Clarified Firefox behavior: avoid generated bounded FLAC for virtual tracks by excluding FLAC as a Firefox transcode target while preserving physical FLAC direct play.
 
 Remaining work continues in WI-140, WI-150, WI-160, WI-170, WI-180, and WI-190.
+
+## [2026-06-26] planning | add source-claim suppression workitem
+
+Changed:
+
+- Added WI-200 for source-claim suppression after human verification found embedded CUE parsing can still leave both physical source album and CUE album visible.
+- Clarified OD-003: valid provider output claims a source and suppresses physical import in the final current track set; marking existing rows missing is lifecycle/reference behavior only.
+- Updated architecture, API plan, operator guide, verification plan, and retrospective with candidate/final track-set semantics.
+
+Sources:
+
+- Human prompt on 2026-06-26: CUE parsing works, but FLAC source and parsed CUE produce two album entries; desired behavior is one logical item whose user-visible output is parsed CUE when valid CUE exists.
+- Code inspection: `scanner/phase_1_folders.go` builds physical rows before provider discovery and currently relies on later missing marking for source hiding.
+
+Pages touched:
+
+- [overview](cue-virtual-tracks/overview.md)
+- [architecture](cue-virtual-tracks/architecture.md)
+- [API plan](cue-virtual-tracks/api-plan.md)
+- [workitems](cue-virtual-tracks/workitems.md)
+- [open decisions](cue-virtual-tracks/open-decisions.md)
+- [verification](cue-virtual-tracks/verification.md)
+- [operator guide](cue-virtual-tracks/operator-guide.md)
+- [verification retrospective](cue-virtual-tracks/verification-retrospective.md)
+
+Unresolved:
+
+- WI-200 implementation not started.
+- Source-row reference migration remains WI-180.
+
+## [2026-06-26] implementation | complete WI-200 source-claim suppression
+
+Changed:
+
+- Implemented source-claim suppression in scanner phase 1 by keeping physical rows as candidates until virtual provider discovery completes.
+- Added embedded, sidecar, add-CUE, remove-CUE, edit-CUE, and malformed-CUE scanner integration coverage.
+- Ensured claimed sources do not create new physical rows on first CUE import, existing physical rows become missing when CUE output appears, and physical import returns when CUE output disappears.
+- Updated album refresh behavior so touched albums with no media files are marked missing instead of remaining visible.
+- Marked WI-200 done.
+
+Sources:
+
+- Implementation in `scanner/phase_1_folders.go`, `scanner/folder_entry.go`, and `scanner/phase_3_refresh_albums.go`.
+- Regression coverage in `scanner/scanner_test.go` and `scanner/phase_3_refresh_albums_test.go`.
+
+Verification:
+
+- `go test -tags netgo,sqlite_fts5 ./scanner` passed.
+- `go test -tags netgo,sqlite_fts5 ./scanner ./persistence ./server/subsonic` passed.
+- `go test -tags netgo,sqlite_fts5 ./...` passed.
+
+Pages touched:
+
+- [overview](cue-virtual-tracks/overview.md)
+- [workitems](cue-virtual-tracks/workitems.md)
+- [verification retrospective](cue-virtual-tracks/verification-retrospective.md)
+
+Remaining:
+
+- Previously blocked/open work remains WI-140, WI-150, WI-160, WI-170, WI-180, and WI-190.
+
+## [2026-06-26] planning | add virtual artist identity unification workitem
+
+Changed:
+
+- Added WI-210 for artist identity unification across physical and virtual provider-origin tracks.
+- Updated overview, architecture, API plan, verification plan, and retrospective to require source-agnostic artist identity.
+- Extended WI-190 acceptance-suite scope to include physical/virtual artist identity merging.
+
+Sources:
+
+- Human prompt on 2026-06-26 reporting duplicate artist rows in `./music/` for sidecar CUE, embedded CUE, and standalone FLAC fixtures even when artist names are textually equal.
+- Screenshot `/tmp/pi-clipboard-1d521d67-35bd-46e2-8b9e-b5204b4e00df.png` showing duplicate `Fixture Album Artist` rows.
+- Code inspection: physical rows use `model/metadata.mapParticipants()` and `artistID()` through the persistent-ID pipeline; virtual rows in `scanner/phase_1_folders.go` construct artist IDs ad hoc with `id.NewHash("artist", strings.ToLower(name))`.
+
+Pages touched:
+
+- [overview](cue-virtual-tracks/overview.md)
+- [architecture](cue-virtual-tracks/architecture.md)
+- [API plan](cue-virtual-tracks/api-plan.md)
+- [workitems](cue-virtual-tracks/workitems.md)
+- [verification](cue-virtual-tracks/verification.md)
+- [operator guide](cue-virtual-tracks/operator-guide.md)
+- [verification retrospective](cue-virtual-tracks/verification-retrospective.md)
+
+Unresolved:
+
+- WI-210 implementation not started.
+- Previously blocked/open work remains WI-140, WI-150, WI-160, WI-170, WI-180, and WI-190.
+

@@ -291,7 +291,9 @@ Manual or e2e fixture scenario:
 4. Search finds a virtual track.
 5. Subsonic stream plays only selected segment.
 6. Playlist stores virtual track and survives rescan after title edit.
-7. Malformed cue logs warning and does not abort scan.
+7. Source FLAC/sidecar audio file does not appear as a second physical album while valid CUE output exists.
+8. Physical FLAC tracks and sidecar/embedded CUE virtual tracks with the same artist names appear under one artist row, not duplicate rows.
+9. Malformed cue logs warning and does not abort scan; physical fallback behavior matches WI-200.
 
 ## WI-130 seekable playback verification
 
@@ -349,7 +351,7 @@ Tests/evidence required:
 Tests/evidence required:
 
 - Existing playlist/bookmark/share/play queue/annotation pointing to source physical row before CUE discovery.
-- Behavior after source row is hidden by virtual provider output.
+- Behavior after source row is suppressed by virtual provider output.
 - Any migration/hidden-source-playback behavior matches OD-013.
 
 ## WI-190 local acceptance suite verification
@@ -358,4 +360,51 @@ Required evidence:
 
 - One documented command/script verifies the end-to-end virtual media contract.
 - Suite covers scanner, DB state, search, browse, stream, seek modes, download, playlist, bookmark, star/rating, and scrobble.
-- Suite includes changed/removed/malformed provider inputs.
+- Suite includes changed/removed/malformed provider inputs, source-claim transitions, and physical/virtual artist identity merging.
+
+## WI-200 source-claim suppression verification
+
+Tests/evidence required:
+
+- Embedded CUE source with conflicting physical album tags imports only CUE virtual tracks as non-missing current media.
+- Sidecar CUE source with conflicting physical album tags imports only CUE virtual tracks as non-missing current media.
+- Equivalent embedded+sidecar CUE deduplicates virtual output and still suppresses the physical source.
+- Distinct embedded+sidecar CUE may emit distinct virtual outputs, but still suppresses the physical source.
+- No CUE/provider output imports the physical source normally.
+- Malformed/no-valid CUE output warns and imports physical source normally unless a later decision changes fallback policy.
+- Add CUE after a physical scan marks the existing source row missing and creates visible virtual rows only.
+- Remove CUE after a virtual scan marks stale virtual rows missing and restores the physical row as current.
+- Edit CUE after a virtual scan marks stale provider keys missing and exposes only new virtual rows, not the source physical album.
+- Album browse, search, smart playlists, media-file counts, FTS, artist stats, and API `getAlbum`/`getSong` derive from final current rows only.
+
+Likely commands:
+
+```bash
+go test ./scanner ./persistence ./server/subsonic
+```
+
+Acceptance:
+
+- Valid provider output and its source file are one logical library item: provider virtual tracks are the user-visible result, and the backing source physical row does not create duplicate albums/search results.
+
+## WI-210 artist identity unification verification
+
+Tests/evidence required:
+
+- Physical files and sidecar CUE virtual tracks with identical album artist names share one `artist.id` and one visible artist row.
+- Physical files and embedded CUE virtual tracks with identical album artist names share one `artist.id` and one visible artist row.
+- Track artist names from CUE and physical metadata share one `artist.id` when normalized names are equal.
+- Album artist, track artist, and participant join tables use the same IDs across physical and virtual origins.
+- Artist browse, artist search, album browse, smart playlists by artist, annotations, and stats aggregate physical and virtual rows for the same artist.
+- Case/article/punctuation normalization follows existing physical metadata behavior; virtual conversion must not invent a second normalization rule.
+- If physical metadata has MBIDs and CUE does not, same-name fallback behavior is explicitly tested and documented.
+
+Likely commands:
+
+```bash
+go test ./model/metadata ./scanner ./persistence ./server/subsonic
+```
+
+Acceptance:
+
+- Provider origin is not part of artist identity. Equal normalized artist names resolve to the same artist rows and aggregate stats across physical and virtual tracks.

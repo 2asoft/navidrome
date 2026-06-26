@@ -516,7 +516,7 @@ Done when:
 ## WI-190 - Local acceptance suite for virtual media
 
 Status: todo
-Depends on: WI-090, WI-100, WI-130, WI-140, WI-150, WI-160, WI-170, WI-180 as applicable
+Depends on: WI-090, WI-100, WI-130, WI-140, WI-150, WI-160, WI-170, WI-180, WI-200, WI-210 as applicable
 Primary files: test fixtures, e2e/local scripts or automated integration tests
 
 Goal: make local functional verification repeatable instead of ad hoc.
@@ -525,9 +525,125 @@ Tasks:
 
 - [ ] Promote local verification script or equivalent checks into committed automated/e2e coverage where practical.
 - [ ] Cover scan, DB state, search, album browse, artist browse, `getSong`, stream, request-time seek, HTTP Range behavior, download, playlist, bookmark, star/rate/scrobble.
-- [ ] Include sidecar-only, embedded-only, sidecar+embedded, changed CUE, removed CUE, missing source, and malformed CUE fixtures.
+- [ ] Include sidecar-only, embedded-only, sidecar+embedded, changed CUE, removed CUE, missing source, malformed CUE fixtures, source-claim suppression transitions, and physical/virtual artist identity merging.
 - [ ] Keep [verification retrospective](verification-retrospective.md) checklist synchronized with this suite.
 
 Done when:
 
 - A single documented command verifies the virtual-media user contract end to end.
+
+## WI-200 - Source-claim suppression for virtual providers
+
+Status: todo
+Depends on: WI-050, WI-080, WI-090, OD-003
+Primary files: `scanner/phase_1_folders.go`, `scanner/folder_entry.go`, scanner integration tests, album/search/API tests
+
+Goal: ensure a source audio file with valid embedded or sidecar provider output is treated as one logical library item whose user-visible result is the provider output, not both a physical source track and virtual tracks.
+
+Problem evidence:
+
+- Human local verification found FLAC files with embedded CUE parsing correctly but producing two albums: one from source FLAC metadata and one from parsed CUE metadata.
+- Current scanner flow builds physical media rows before provider discovery and appends virtual tracks later. Marking the source physical row missing after provider output is not sufficient if the source already participated in the current scan's album/artist/tag derivation.
+
+Contract:
+
+- No CUE/provider output for an audio file -> import one normal physical track.
+- Valid embedded CUE output for a source -> current non-missing rows are virtual tracks only; source physical row is not current.
+- Valid sidecar CUE output for a source -> current non-missing rows are virtual tracks only; source physical row is not current.
+- Embedded and equivalent sidecar CUE -> deduplicated virtual rows only; source physical row is not current.
+- Embedded and distinct sidecar CUE -> distinct provider outputs may both be emitted, but source physical row is still not current.
+- Provider input absent or malformed with no valid tracks -> physical file imports normally and warnings explain skipped provider output.
+- CUE added after prior physical import -> existing physical row becomes missing/suppressed; virtual rows become current.
+- CUE removed after prior virtual import -> virtual rows become missing/stale; physical row becomes current again.
+- CUE changed -> stale provider keys become missing; new virtual rows current; physical source remains suppressed while valid provider output exists.
+
+Design:
+
+- Treat metadata-derived physical rows as `physicalCandidates`, not final current tracks.
+- Run virtual providers before finalizing `entry.tracks`.
+- Derive `claimedSourcePaths` from valid virtual tracks whose output requests source hiding.
+- Build final current tracks as `physicalCandidates - claimedSourcePaths + virtualTracks`.
+- Derive tags, albums, artists, participants, FTS/search inputs, and stats from final current tracks only.
+- Mark existing DB physical rows for claimed sources missing after virtual rows are persisted; do not create new physical rows for claimed sources.
+- Keep source path available through `media_segment.source_path` and `MediaLocator`; suppression is about user-visible track identity, not byte access.
+- Add debug logging when a provider claims a source and when provider output disappears and physical import resumes.
+
+Tasks:
+
+- [ ] Add focused failing test that reproduces embedded CUE producing both source album and CUE album.
+- [ ] Add focused failing test that reproduces sidecar CUE producing both source album and CUE album.
+- [ ] Split scanner phase state so physical metadata rows are candidates until provider discovery completes.
+- [ ] Build final current track set after provider discovery using claimed source paths.
+- [ ] Ensure suppressed physical candidates do not feed `entry.tags`, `entry.albums`, `entry.artists`, participant joins, FTS/search, or library stats.
+- [ ] Preserve missing-row behavior for existing physical source rows claimed by provider output.
+- [ ] Ensure a claimed source without an existing DB row does not create a physical `media_file` row.
+- [ ] Add transition tests: no CUE -> physical only; add valid CUE -> virtual only; remove CUE -> physical only; edit CUE -> new virtual output only.
+- [ ] Add malformed/no-valid-output test proving physical fallback remains available with scanner warning.
+- [ ] Add API/search/browse assertions proving only CUE album/tracks are visible when valid provider output claims source.
+- [ ] Update operator docs and verification retrospective with final behavior and any limitations.
+
+Done when:
+
+- Valid embedded and sidecar CUE sources produce exactly one user-visible representation: virtual tracks from provider output.
+- No non-missing physical source row or source-derived album remains visible while valid provider output claims the source.
+- Source-claim transitions are covered by automated tests and documented.
+
+## WI-210 - Artist identity unification for virtual tracks
+
+Status: todo
+Depends on: WI-080, WI-090, WI-200
+Primary files: `scanner/phase_1_folders.go`, `model/metadata/*participants*`, `model/metadata/persistent_ids.go`, scanner integration tests, persistence artist/stat tests, Subsonic artist API tests
+
+Goal: ensure artist identity is independent of media origin. A physical audio file row and a provider-created virtual row with the same normalized artist name must reference the same `artist.id`, appear as one artist in browse/search/API responses, and aggregate stats/annotations as one artist.
+
+Problem evidence:
+
+- Human UI verification with `./music/sample.flac` + `sample.cue`, `sample-embedded.flac`, and standalone `0{1,2,3}.flac` shows duplicate artist rows for textually equal names such as `Fixture Album Artist`.
+- Physical metadata maps artists through `metadata.Metadata.mapParticipants()` and `artistID()`, where `artistID` uses the configured persistent-ID pipeline (`albumartistid` -> normalized/cleared lower-case name by default, with MBID support where present).
+- Virtual CUE conversion in `virtualTrackToModels` currently constructs artists directly with `id.NewHash("artist", strings.ToLower(name))`, sets order fields with `strings.ToLower`, and bypasses physical metadata participant mapping, sort-name handling, MBID synchronization, and normalization.
+
+Contract:
+
+- Same normalized artist name -> same artist row, regardless of origin: physical tags, sidecar CUE, embedded CUE, or future virtual provider output.
+- Provider origin, provider name, source path, cue path, and media kind must not affect artist identity.
+- Album artist IDs, track artist IDs, `Participants`, `media_file_artists`, `album_artists`, `library_artist`, artist browse, artist search, smart playlists, and Subsonic artist responses must all use unified artist IDs.
+- If physical metadata has MusicBrainz artist IDs and CUE/provider metadata does not, same-name fallback behavior must be deterministic and documented. Current preferred behavior: preserve existing physical MBIDs when available, but do not create duplicate visible artists solely because virtual provider output lacks MBIDs.
+- Existing physical metadata behavior is canonical; virtual conversion must adapt to it, not introduce a second artist-normalization rule.
+
+Design options to evaluate before code changes:
+
+1. Convert provider `RawTags` into `metadata.Metadata` and call `ToMediaFile` with source file info/audio props overridden for virtual duration/path.
+   - Pros: maximum reuse of physical tag mapping, participant mapping, sort/order fields, MBID propagation, and persistent-ID logic.
+   - Cons: may require a builder/API for virtual file path, source file info, media kind, and duration overrides.
+2. Extract shared artist/participant builder from `model/metadata` and call it from virtual conversion.
+   - Pros: smaller change if full `ToMediaFile` is awkward.
+   - Cons: can still drift for album IDs, display artist, sort/order fields, and future metadata mapping changes.
+3. Patch virtual conversion to use the same hash expression as physical `artistID`.
+   - Pros: smallest code diff.
+   - Cons: repeats mapping logic, misses MBID/sort/participant behavior, and is likely to regress again. Not preferred except as a temporary diagnostic.
+
+Recommended design:
+
+- Prefer option 1 if practical: add a narrow virtual metadata builder that parses provider `RawTags` through existing metadata mapping and then applies virtual-specific overrides (`ID`, `MediaKindVirtualSegment`, synthetic path, source suffix, virtual duration, segment fields).
+- If option 1 proves too broad, implement option 2 with tests that lock parity for artist IDs, participants, order/sort names, album IDs, and stats.
+- Do not keep ad-hoc artist construction in `virtualTrackToModels`.
+
+Tasks:
+
+- [ ] Add failing scanner integration test with one physical FLAC and one sidecar CUE virtual track sharing the same album artist; assert one artist row, combined song count, combined stats, and shared artist ID.
+- [ ] Add failing scanner integration test with one physical FLAC and one embedded CUE virtual track sharing the same album artist; assert one artist row.
+- [ ] Add failing test for CUE track artist matching a physical track artist by normalized name.
+- [ ] Add test coverage for case/punctuation/article normalization matching physical metadata behavior.
+- [ ] Add test coverage for physical MBID present + CUE MBID absent same-name fallback; document chosen behavior.
+- [ ] Replace virtual conversion ad-hoc artist creation with shared physical metadata mapping or extracted shared builder.
+- [ ] Ensure `ArtistID`, `AlbumArtistID`, `Participants`, `OrderArtistName`, `OrderAlbumArtistName`, `SortArtistName`, `SortAlbumArtistName`, and `AlbumID` are parity-mapped for virtual rows.
+- [ ] Ensure `createArtistsFromMediaFiles`, `PutVirtualSegment`, participant joins, album joins, and `RefreshStats` aggregate physical and virtual rows under the same artist IDs.
+- [ ] Add API/search assertions for artist browse/search and Subsonic artist endpoints showing one artist row for mixed physical/virtual content.
+- [ ] Update operator docs and verification retrospective with final identity semantics and MBID caveats.
+
+Done when:
+
+- Mixed physical, sidecar CUE, and embedded CUE libraries with equal artist names show one artist row per normalized artist.
+- Artist stats aggregate physical and virtual tracks.
+- No virtual-provider-specific artist ID generation remains in scanner conversion.
+

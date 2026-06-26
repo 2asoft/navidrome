@@ -407,8 +407,10 @@ type ProviderDependencyFile struct {
 ```go
 providerFiles map[string]fs.DirEntry
 providerDeps  []model.MediaSegmentDependency
-virtualTracks model.MediaFiles
-segments      []model.MediaSegment
+physicalCandidates model.MediaFiles
+virtualTracks      model.MediaFiles
+segments           []model.MediaSegment
+claimedSourcePaths map[string]struct{}
 ```
 
 Folder hash must include provider dependency files and provider-declared dependencies.
@@ -462,7 +464,9 @@ type VirtualTrack struct {
 }
 ```
 
-Scanner converts `VirtualTrack` to `model.MediaFile` using metadata mapping helpers. If needed, add:
+`HideSourceTrack` is not display-only. For a valid `VirtualTrack`, it means the provider claims `SourcePath` as backing content and scanner must suppress the physical source from the final current track set for that scan. Suppression is path-scoped and requires at least one valid emitted virtual track for that source. Existing physical DB rows for claimed sources are marked missing after virtual rows are persisted; absent physical rows are not created.
+
+Scanner converts `VirtualTrack` to `model.MediaFile` using the same artist identity and participant mapping rules as physical metadata. Do not construct artist IDs ad hoc in provider conversion. Physical metadata currently maps artists through `metadata.Metadata.mapParticipants` and `artistID`; virtual rows must use a shared builder/resolver so equal normalized names produce equal `artist.id`, `album_artist_id`, participants, and order/sort fields regardless of provider origin. If needed, add:
 
 ```go
 func metadata.FromRawTags(filePath string, fileInfo metadata.FileInfo, audioProps metadata.AudioProperties, tags model.RawTags) Metadata

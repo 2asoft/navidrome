@@ -26,14 +26,18 @@ Embedded CUE text is kept in a raw metadata side-channel for providers. It is no
 
 Malformed CUE sheets produce scanner warnings and are skipped. They must not panic or abort a full scan.
 
-## Source hiding
+## Source claiming and physical-track suppression
 
-When a CUE provider emits virtual tracks for a source audio file, the backing physical source track is hidden by marking the physical row missing. The source file is still used by `MediaLocator` for virtual playback.
+When a CUE provider emits one or more valid virtual tracks for a source audio file, the source is claimed by provider output. The backing physical source file remains the audio byte source for `MediaLocator`, but it is not imported as a current user-visible track in that scan.
 
 Operational effect:
 
 - Users see virtual CUE tracks by default, not the long backing album file.
+- The physical source must not create a second album/search result alongside the CUE album.
+- If a physical source row already exists in the DB, it may be marked missing to preserve lifecycle/reference semantics.
+- If no physical source row exists, scanner should not create one for a claimed source.
 - Existing references to the backing source row may behave as missing until source-reference migration is implemented.
+- If no valid embedded or sidecar CUE output exists, the audio file imports as a normal physical track and scanner warnings explain malformed/unsupported CUE input where applicable.
 
 ## Embedded CUE support matrix
 
@@ -77,6 +81,7 @@ The final track in a file needs source audio duration from metadata. If duration
 - External path behavior for Subsonic real path and M3U export remains an open product decision.
 - External lyrics and media-file embedded artwork for virtual tracks may not resolve exactly like physical files yet. Accepted future behavior is source embedded artwork plus album/folder artwork, and lyrics only when they can be resolved for the specific virtual track.
 - Existing references to hidden source rows are not migrated yet. Accepted future behavior is to replace a source-row reference with all virtual tracks emitted for that source where safe; otherwise the reference becomes missing.
+- Artist identity can currently duplicate between physical file metadata and provider-origin CUE metadata even when names are textually equal. Planned behavior in WI-210 is one artist row per normalized artist name regardless of physical, sidecar CUE, embedded CUE, or future provider origin.
 
 ## Troubleshooting
 

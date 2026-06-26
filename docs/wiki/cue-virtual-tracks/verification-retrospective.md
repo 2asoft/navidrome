@@ -10,6 +10,8 @@ Local verification with `music/sample.flac`, `music/sample.cue`, and `music/samp
 - Track-level CUE `PERFORMER` was mapped to album artist, splitting one CUE album into multiple albums.
 - CUE track numbers were parsed into tags but not copied to virtual `media_file.track_number`.
 - Virtual segment persistence skipped media-file participant join-table updates, causing artist browse/stats refresh to mark virtual-only artists missing.
+- Embedded CUE local verification later showed that a source FLAC could still create its own physical album in the same scan as parsed CUE virtual tracks. Marking the physical row missing after provider discovery was insufficient because physical candidates had already been added to the current track/album derivation path. Fixed by WI-200: scanner now keeps physical rows as candidates until provider discovery completes, builds final current tracks from unclaimed physical candidates plus virtual tracks, and refreshes albums that lose all media rows.
+- Follow-up local UI verification with `sample.flac`/`sample.cue`, `sample-embedded.flac`, and standalone FLAC files showed artist rows duplicated even when names are textually equal. Physical metadata uses the normal metadata participant/artist-ID path, while virtual CUE conversion currently constructs artist IDs independently; provider origin leaks into artist identity.
 
 ## Generalized issue class
 
@@ -27,7 +29,9 @@ This class of bug appears when code answers one of these questions with stale as
 The original workitems underweighted these dimensions:
 
 - Scanner lifecycle: virtual rows do not exist in the filesystem and must be reconciled by current provider output/provider key.
+- Source-claim lifecycle: physical source rows for valid provider output must be suppressed before album/artist/tag derivation, not merely marked missing after physical import.
 - Derived data: `media_file` rows are only one part of Navidrome identity; album, artist, participant join tables, FTS, and library stats must be verified too.
+- Identity derivation: virtual rows must reuse physical metadata identity rules for artist IDs, album IDs where applicable, sort/order fields, and participant joins instead of ad-hoc hashing in scanner/provider conversion.
 - CUE semantic mapping: sheet `PERFORMER` and track `PERFORMER` have different Navidrome destinations.
 - API acceptance: repository tests are not enough; Subsonic browse/search/playback/control-flow paths must be exercised with real virtual rows.
 - Real fixtures: synthetic provider tests did not prove real sidecar and embedded extractor behavior.
@@ -38,7 +42,7 @@ Reviewed similar patterns in repo after local verification:
 
 - Persistence participant joins: `mediaFileRepository.PutPhysical` and `albumRepository.Put` already call `updateParticipants`; `PutVirtualSegment` was the only media-file persistence path that skipped it and has been fixed.
 - Scanner missing reconciliation: `phase_1_folders` still uses physical path presence for physical files; virtual rows now remove current provider outputs from `missingTracks` before missing marking.
-- Artist missing/stats refresh: `artistRepository.markMissing` and `RefreshStats` depend on `album_artists`, `media_file_artists`, and `library_artist`; virtual rows now feed these join tables through normal participant persistence.
+- Artist missing/stats refresh: `artistRepository.markMissing` and `RefreshStats` depend on `album_artists`, `media_file_artists`, and `library_artist`; virtual rows now feed these join tables through normal participant persistence, but WI-210 must ensure those joins point at the same artist IDs as physical rows with equal normalized names.
 - Subsonic path projection: `childFromMediaFile` still returns `mf.AbsolutePath()` for clients with `ReportRealPath`; this remains OD-005 because virtual tracks have no real single-file path. Normal clients get fake/display paths and passed local verification.
 - Playlist import/export paths: M3U path semantics for virtual tracks remain OD-006; physical-path playlist import cannot discover a virtual segment unless a future export/import encoding is accepted.
 - Artwork/lyrics path consumers: media-file artwork and external lyrics still derive paths from `MediaFile.Path`/`AbsolutePath`; for virtual rows this may not locate source-file sidecars. This is metadata-adjacent, not content-serving, and should be covered by a future virtual-artwork/lyrics decision if required.
@@ -55,7 +59,7 @@ These are not regressions from local verification; they are remaining user-facin
 - Embedded CUE format matrix: FLAC Vorbis-comment `CUESHEET` is fixture-verified; other tag/container mechanisms (MP4 freeform atom, ID3 TXXX, ASF attribute, APEv2) are not fixture-verified.
 - Artwork for virtual tracks: album/folder artwork works through album fallback, but media-file embedded artwork extraction uses virtual `MediaFile.Path` and may not read source-file embedded art until routed through a source-aware lookup. Accepted future behavior is both album/folder and source embedded artwork, with fixed documented precedence.
 - External lyrics for virtual tracks: sidecar lyric lookup derives from virtual `MediaFile.AbsolutePath()`, so source-adjacent `.lrc`/`.txt` files are not resolved as physical tracks are. Accepted future behavior is to use lyrics only when resolvable for the specific virtual track, never whole-source lyrics applied to every segment.
-- Source-row references: backing source rows are hidden by marking missing; existing bookmarks/playlists/shares to the source row can behave as missing while virtual rows remain valid. Accepted future behavior is safe migration from one source reference to the ordered virtual track span; otherwise missing. Original direct-ID playback must not remain enabled.
+- Source-row references: backing source rows are suppressed as current tracks when valid provider output claims them. Existing DB rows are marked missing for lifecycle/reference semantics; existing bookmarks/playlists/shares to the source row can behave as missing while virtual rows remain valid. Accepted future behavior is safe migration from one source reference to the ordered virtual track span; otherwise missing. Original direct-ID playback must not remain enabled.
 - Duplicate policy: equivalent sidecar and embedded CUE sheets are deduplicated; distinct sheets are both emitted because users may intentionally keep embedded and custom sidecar sheets.
 
 ## Future checklist
@@ -67,4 +71,6 @@ Before marking virtual-media features complete, verify:
 - `media_file`, `media_segment`, `media_segment_dependency`, `media_file_artists`, `album_artists`, `library_artist`, FTS/search.
 - CUE mapping: album title, album artist, track title, track artist, genre, date, ISRC, track number, `INDEX 00`, `INDEX 01`, final duration.
 - API behavior: search, getAlbum, getArtist, getSong, stream, seek, download, playlist, bookmark, star/rate/scrobble.
-- Hidden-source behavior: physical backing rows missing/hidden while virtual rows remain non-missing and playable.
+- Hidden-source behavior: physical backing rows suppressed from current track/album derivation while virtual rows remain non-missing and playable.
+- Source-claim transitions: no CUE -> physical album only; valid embedded/sidecar CUE -> virtual album only; CUE removed -> physical album returns; CUE changed -> stale virtual rows missing and new virtual album visible without source album duplication.
+- Artist identity transitions: physical-only, sidecar CUE, embedded CUE, and mixed physical+virtual folders with equal artist names share artist rows and aggregate stats.

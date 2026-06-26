@@ -2,7 +2,7 @@
 
 - Proposal Name: cue-virtual-tracks
 - Start Date: 2026-06-18
-- Status: Current implementation complete; in-tree CUE provider and plugin virtual-track-provider capability implemented
+- Status: Current implementation has known virtual-artist identity gap; WI-210 planned before feature-ready claim
 - Owners: agent-maintained plan; implementation owner TBD
 - Reviewers: Navidrome maintainers, scanner/storage maintainers, streaming/transcoding maintainers, plugin-system maintainers
 - Related Work: [evidence](evidence.md), [architecture](architecture.md), [API plan](api-plan.md), [workitems](workitems.md), [open decisions](open-decisions.md), [verification](verification.md), [operator guide](operator-guide.md)
@@ -57,7 +57,7 @@ Normal physical files continue to appear as normal songs. When a provider discov
 - `Album.flac#cue:01` -> source `Album.flac`, start `00:00:00.000`, end `00:04:12.400`
 - `Album.flac#cue:02` -> source `Album.flac`, start `00:04:12.400`, end `00:08:09.200`
 
-Users then see tracks, not implementation details. Subsonic clients receive normal child/song IDs. Search returns normal songs. Playlist entries store normal `media_file_id` values.
+Users then see tracks, not implementation details. When valid provider output exists, the backing source file is claimed as content input and must not also appear as a current physical track or duplicate album. Subsonic clients receive normal child/song IDs. Search returns normal songs. Playlist entries store normal `media_file_id` values.
 
 ## Reference-level explanation
 
@@ -70,7 +70,9 @@ Design invariants:
 - Segment end is stored explicitly.
 - Provider output is descriptive metadata only; core streams audio bytes.
 - Scanner dependency state includes sidecar source files and backing audio files.
-- Invalid provider input degrades to warnings and skipped virtual rows.
+- Valid provider output claims backing source files and suppresses physical import before album/artist/search derivation.
+- Virtual rows and physical rows that name the same artist must resolve to the same artist identity; provider origin must not create duplicate artist rows.
+- Invalid provider input degrades to warnings and skipped virtual rows; if no valid output exists, physical import remains the fallback.
 
 ## Implementation and rollout plan
 
@@ -132,16 +134,18 @@ See [evidence](evidence.md#github-sources).
 Success requires passing workitem tests in [verification](verification.md), including:
 
 - scanner emits virtual tracks for embedded and sidecar CUE
+- valid CUE output suppresses the backing physical source as a current visible track/album
 - CUE edits trigger rescan
-- CUE removal removes or marks virtual tracks according to decision
+- CUE removal removes or marks virtual tracks according to decision and restores physical import
 - search and smart playlists find virtual tracks
+- artist browse merges physical and virtual rows by the same normalized artist identity
 - stream/download/archive serve segment audio
 - playlists/queues/bookmarks/scrobbles use stable virtual IDs
 - malformed CUE warns without panic
 
 ## Unresolved questions
 
-Accepted decisions needed for the first implementation slice are recorded in [open decisions](open-decisions.md): separate segment table, `core/media.MediaLocator`, hide source by default, previous-track pregap assignment, mark-missing lifecycle, nanosecond plus frame75 precision, and no internal API compatibility shims.
+Accepted decisions needed for the first implementation slice are recorded in [open decisions](open-decisions.md): separate segment table, `core/media.MediaLocator`, provider output claims/suppresses source tracks by default, previous-track pregap assignment, mark-missing lifecycle, nanosecond plus frame75 precision, and no internal API compatibility shims.
 
 Remaining open decisions do not block the implemented substrate. Do not implement external path export behavior blocked by unresolved decisions unless the workitem explicitly states safe assumptions.
 
