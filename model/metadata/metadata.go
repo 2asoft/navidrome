@@ -77,6 +77,17 @@ func New(filePath string, info Info) Metadata {
 	}
 }
 
+func (md Metadata) WithRawTags(filePath string, tags model.RawTags, audioProps AudioProperties) Metadata {
+	return Metadata{
+		filePath:   filePath,
+		fileInfo:   md.fileInfo,
+		rawTags:    lowerRawTags(tags),
+		tags:       clean(filePath, tags),
+		audioProps: audioProps,
+		hasPicture: md.hasPicture,
+	}
+}
+
 type Metadata struct {
 	filePath   string
 	fileInfo   FileInfo

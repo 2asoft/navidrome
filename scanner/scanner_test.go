@@ -189,6 +189,162 @@ var _ = Describe("Scanner", Ordered, func() {
 		})
 	})
 
+	Context("CUE virtual source claiming", func() {
+		cueText := func(album string) string {
+			return `PERFORMER "Cue Artist"
+TITLE "` + album + `"
+FILE "source.flac" WAVE
+  TRACK 01 AUDIO
+    TITLE "Cue Track One"
+    INDEX 01 00:00:00
+  TRACK 02 AUDIO
+    TITLE "Cue Track Two"
+    INDEX 01 01:00:00
+`
+		}
+		flacSource := func(tags ...map[string]any) *fstest.MapFile {
+			base := _t{
+				"suffix":      "flac",
+				"bitrate":     900,
+				"duration":    120,
+				"samplerate":  44100,
+				"bitdepth":    16,
+				"channels":    2,
+				"title":       "Physical Full Album File",
+				"album":       "Physical Album",
+				"albumartist": "Physical Artist",
+			}
+			return storagetest.File(append([]map[string]any{base}, tags...)...)
+		}
+		visibleAlbumNames := func() []string {
+			albums, err := ds.Album(ctx).GetAll(model.QueryOptions{Filters: squirrel.Eq{"missing": false}, Sort: "name"})
+			Expect(err).ToNot(HaveOccurred())
+			return slice.Map(albums, func(a model.Album) string { return a.Name })
+		}
+		visibleTracks := func() model.MediaFiles {
+			mfs, err := ds.MediaFile(ctx).GetAll(model.QueryOptions{Filters: squirrel.Eq{"missing": false}, Sort: "title"})
+			Expect(err).ToNot(HaveOccurred())
+			return mfs
+		}
+		allTracks := func() model.MediaFiles {
+			mfs, err := ds.MediaFile(ctx).GetAll(model.QueryOptions{Sort: "title"})
+			Expect(err).ToNot(HaveOccurred())
+			return mfs
+		}
+
+		It("imports embedded CUE output without a duplicate physical source album", func() {
+			createFS(fstest.MapFS{
+				"Cue/source.flac": flacSource(_t{"CUESHEET": cueText("Embedded Cue Album")}),
+			})
+
+			Expect(runScanner(ctx, true)).To(Succeed())
+
+			tracks := visibleTracks()
+			Expect(slice.Map(tracks, func(mf model.MediaFile) string { return mf.Title })).To(ConsistOf("Cue Track One", "Cue Track Two"))
+			for _, mf := range tracks {
+				Expect(mf.IsVirtualSegment()).To(BeTrue())
+				Expect(mf.Path).To(HavePrefix("Cue/source.flac#cue/"))
+			}
+			Expect(visibleAlbumNames()).To(ConsistOf("Embedded Cue Album"))
+			Expect(allTracks()).To(HaveLen(2))
+		})
+
+		It("imports sidecar CUE output without a duplicate physical source album", func() {
+			createFS(fstest.MapFS{
+				"Cue/source.flac": flacSource(),
+				"Cue/source.cue":  {Data: []byte(cueText("Sidecar Cue Album"))},
+			})
+
+			Expect(runScanner(ctx, true)).To(Succeed())
+
+			tracks := visibleTracks()
+			Expect(slice.Map(tracks, func(mf model.MediaFile) string { return mf.Title })).To(ConsistOf("Cue Track One", "Cue Track Two"))
+			for _, mf := range tracks {
+				Expect(mf.IsVirtualSegment()).To(BeTrue())
+			}
+			Expect(visibleAlbumNames()).To(ConsistOf("Sidecar Cue Album"))
+			Expect(allTracks()).To(HaveLen(2))
+		})
+
+		It("transitions from physical to sidecar CUE and back without duplicate visible albums", func() {
+			fsys := createFS(fstest.MapFS{
+				"Cue/source.flac": flacSource(),
+			})
+
+			Expect(runScanner(ctx, true)).To(Succeed())
+			Expect(slice.Map(visibleTracks(), func(mf model.MediaFile) string { return mf.Title })).To(ConsistOf("Physical Full Album File"))
+			Expect(visibleAlbumNames()).To(ConsistOf("Physical Album"))
+
+			fsys.Add("Cue/source.cue", &fstest.MapFile{Data: []byte(cueText("Sidecar Cue Album"))})
+			Expect(runScanner(ctx, false)).To(Succeed())
+			Expect(slice.Map(visibleTracks(), func(mf model.MediaFile) string { return mf.Title })).To(ConsistOf("Cue Track One", "Cue Track Two"))
+			Expect(visibleAlbumNames()).To(ConsistOf("Sidecar Cue Album"))
+			source, err := ds.MediaFile(ctx).GetAll(model.QueryOptions{Filters: squirrel.Eq{"media_file.path": "Cue/source.flac"}})
+			Expect(err).ToNot(HaveOccurred())
+			Expect(source).To(HaveLen(1))
+			Expect(source[0].Missing).To(BeTrue())
+
+			fsys.Remove("Cue/source.cue")
+			Expect(runScanner(ctx, false)).To(Succeed())
+			Expect(slice.Map(visibleTracks(), func(mf model.MediaFile) string { return mf.Title })).To(ConsistOf("Physical Full Album File"))
+			Expect(visibleAlbumNames()).To(ConsistOf("Physical Album"))
+		})
+
+		It("updates sidecar CUE output without restoring the physical source album", func() {
+			fsys := createFS(fstest.MapFS{
+				"Cue/source.flac": flacSource(),
+				"Cue/source.cue":  {Data: []byte(cueText("Old Cue Album"))},
+			})
+
+			Expect(runScanner(ctx, true)).To(Succeed())
+			Expect(visibleAlbumNames()).To(ConsistOf("Old Cue Album"))
+
+			fsys.Add("Cue/source.cue", &fstest.MapFile{Data: []byte(cueText("New Cue Album"))})
+			Expect(runScanner(ctx, false)).To(Succeed())
+
+			Expect(slice.Map(visibleTracks(), func(mf model.MediaFile) string { return mf.Title })).To(ConsistOf("Cue Track One", "Cue Track Two"))
+			Expect(visibleAlbumNames()).To(ConsistOf("New Cue Album"))
+		})
+
+		It("merges same-name artists from physical files and sidecar CUE virtual tracks", func() {
+			physical := flacSource(_t{
+				"title":       "Physical Artist Track",
+				"album":       "Physical Artist Album",
+				"artist":      "Cue Artist",
+				"albumartist": "Cue Artist",
+			})
+			createFS(fstest.MapFS{
+				"Cue/source.flac":     flacSource(),
+				"Cue/source.cue":      {Data: []byte(cueText("Sidecar Cue Album"))},
+				"Physical/track.flac": physical,
+			})
+
+			Expect(runScanner(ctx, true)).To(Succeed())
+
+			artists, err := ds.Artist(ctx).GetAll(model.QueryOptions{Filters: squirrel.Eq{"artist.name": "Cue Artist", "missing": false}})
+			Expect(err).ToNot(HaveOccurred())
+			Expect(artists).To(HaveLen(1))
+			Expect(artists[0].SongCount).To(Equal(3))
+			for _, track := range visibleTracks() {
+				Expect(track.AlbumArtistID).To(Equal(artists[0].ID))
+			}
+		})
+
+		It("falls back to the physical source when CUE output is invalid", func() {
+			createFS(fstest.MapFS{
+				"Cue/source.flac": flacSource(),
+				"Cue/source.cue":  {Data: []byte(`TITLE "unterminated`)},
+			})
+
+			warnings, err := s.ScanAll(ctx, true)
+			Expect(err).ToNot(HaveOccurred())
+
+			Expect(warnings).To(ContainElement(ContainSubstring("malformed CUE")))
+			Expect(slice.Map(visibleTracks(), func(mf model.MediaFile) string { return mf.Title })).To(ConsistOf("Physical Full Album File"))
+			Expect(visibleAlbumNames()).To(ConsistOf("Physical Album"))
+		})
+	})
+
 	Context("Ignored entries", func() {
 		BeforeEach(func() {
 			revolver := template(_t{"albumartist": "The Beatles", "album": "Revolver", "year": 1966})

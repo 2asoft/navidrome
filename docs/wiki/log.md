@@ -702,50 +702,31 @@ Unresolved:
 - WI-200 implementation not started.
 - Source-row reference migration remains WI-180.
 
-## [2026-06-26] implementation | complete WI-200 source-claim suppression
+## [2026-06-26] implementation | complete source-claim suppression and artist identity unification
 
 Changed:
 
 - Implemented source-claim suppression in scanner phase 1 by keeping physical rows as candidates until virtual provider discovery completes.
-- Added embedded, sidecar, add-CUE, remove-CUE, edit-CUE, and malformed-CUE scanner integration coverage.
+- Implemented source-agnostic artist identity for virtual provider tracks by mapping provider raw tags through the shared metadata mapper and then applying virtual-specific overrides.
+- Added `metadata.Metadata.WithRawTags` to reuse source file info/audio properties while replacing tags for provider-origin virtual rows.
+- Removed ad-hoc virtual artist ID and album ID construction from scanner conversion.
+- Updated participant artist aggregation so duplicate same-ID artists retain non-empty sort/order/MBID metadata.
+- Added embedded, sidecar, add-CUE, remove-CUE, edit-CUE, malformed-CUE, physical/virtual artist identity, and participant metadata preservation test coverage.
 - Ensured claimed sources do not create new physical rows on first CUE import, existing physical rows become missing when CUE output appears, and physical import returns when CUE output disappears.
 - Updated album refresh behavior so touched albums with no media files are marked missing instead of remaining visible.
-- Marked WI-200 done.
+- Marked WI-200 and WI-210 done.
 
 Sources:
 
-- Implementation in `scanner/phase_1_folders.go`, `scanner/folder_entry.go`, and `scanner/phase_3_refresh_albums.go`.
-- Regression coverage in `scanner/scanner_test.go` and `scanner/phase_3_refresh_albums_test.go`.
+- Implementation in `scanner/phase_1_folders.go`, `scanner/folder_entry.go`, `scanner/phase_3_refresh_albums.go`, `model/metadata/metadata.go`, and `model/participants.go`.
+- Regression coverage in `scanner/scanner_test.go`, `scanner/phase_1_virtual_provider_test.go`, `scanner/phase_3_refresh_albums_test.go`, and `model/participants_test.go`.
 
 Verification:
 
 - `go test -tags netgo,sqlite_fts5 ./scanner` passed.
 - `go test -tags netgo,sqlite_fts5 ./scanner ./persistence ./server/subsonic` passed.
+- `go test -tags netgo,sqlite_fts5 ./model ./scanner ./persistence ./server/subsonic` passed.
 - `go test -tags netgo,sqlite_fts5 ./...` passed.
-
-Pages touched:
-
-- [overview](cue-virtual-tracks/overview.md)
-- [workitems](cue-virtual-tracks/workitems.md)
-- [verification retrospective](cue-virtual-tracks/verification-retrospective.md)
-
-Remaining:
-
-- Previously blocked/open work remains WI-140, WI-150, WI-160, WI-170, WI-180, and WI-190.
-
-## [2026-06-26] planning | add virtual artist identity unification workitem
-
-Changed:
-
-- Added WI-210 for artist identity unification across physical and virtual provider-origin tracks.
-- Updated overview, architecture, API plan, verification plan, and retrospective to require source-agnostic artist identity.
-- Extended WI-190 acceptance-suite scope to include physical/virtual artist identity merging.
-
-Sources:
-
-- Human prompt on 2026-06-26 reporting duplicate artist rows in `./music/` for sidecar CUE, embedded CUE, and standalone FLAC fixtures even when artist names are textually equal.
-- Screenshot `/tmp/pi-clipboard-1d521d67-35bd-46e2-8b9e-b5204b4e00df.png` showing duplicate `Fixture Album Artist` rows.
-- Code inspection: physical rows use `model/metadata.mapParticipants()` and `artistID()` through the persistent-ID pipeline; virtual rows in `scanner/phase_1_folders.go` construct artist IDs ad hoc with `id.NewHash("artist", strings.ToLower(name))`.
 
 Pages touched:
 
@@ -757,8 +738,6 @@ Pages touched:
 - [operator guide](cue-virtual-tracks/operator-guide.md)
 - [verification retrospective](cue-virtual-tracks/verification-retrospective.md)
 
-Unresolved:
+Remaining:
 
-- WI-210 implementation not started.
 - Previously blocked/open work remains WI-140, WI-150, WI-160, WI-170, WI-180, and WI-190.
-

@@ -269,12 +269,18 @@ func (p *phaseFolders) processFolder(entry *folderEntry) (*folderEntry, error) {
 		}
 
 	}
+	if err := p.loadProviderMetadata(entry); err != nil {
+		log.Warn(p.ctx, "Scanner: Error loading provider metadata from files. Skipping", "folder", entry.path, err)
+		p.state.sendWarning(fmt.Sprintf("Error loading provider metadata from files in %s: %v", entry.path, err))
+		return entry, nil
+	}
 
 	if err := p.discoverVirtualTracks(entry, allDBTracks); err != nil {
 		log.Warn(p.ctx, "Scanner: Error discovering virtual tracks", "folder", entry.path, err)
 		p.state.sendWarning(fmt.Sprintf("Error discovering virtual tracks in %s: %v", entry.path, err))
 		return entry, nil
 	}
+	p.finalizeCurrentTracks(entry)
 
 	if len(entry.tracks) > 0 {
 		p.createAlbumsFromMediaFiles(entry)
@@ -286,12 +292,13 @@ func (p *phaseFolders) processFolder(entry *folderEntry) (*folderEntry, error) {
 
 const filesBatchSize = 200
 
-// loadTagsFromFiles reads metadata from the files in the given list and populates
-// the entry's tracks and tags with the results.
+// loadTagsFromFiles reads metadata from the files in the given list and builds
+// physical track candidates. Final current tracks are selected after provider discovery.
 func (p *phaseFolders) loadTagsFromFiles(entry *folderEntry, toImport map[string]*model.MediaFile) error {
 	tracks := make([]model.MediaFile, 0, len(toImport))
-	entry.audioMetadata = make(map[string]metadata.Metadata, len(toImport))
-	uniqueTags := make(map[string]model.Tag, len(toImport))
+	if entry.audioMetadata == nil {
+		entry.audioMetadata = make(map[string]metadata.Metadata, len(toImport))
+	}
 	for chunk := range slice.CollectChunks(maps.Keys(toImport), filesBatchSize) {
 		allInfo, err := entry.job.fs.ReadTags(chunk...)
 		if err != nil {
@@ -303,9 +310,6 @@ func (p *phaseFolders) loadTagsFromFiles(entry *folderEntry, toImport map[string
 			entry.audioMetadata[filePath] = md
 			track := md.ToMediaFile(entry.job.lib.ID, entry.id)
 			tracks = append(tracks, track)
-			for _, t := range track.Tags.FlattenAll() {
-				uniqueTags[t.ID] = t
-			}
 
 			// Keep track of any album ID changes, to reassign annotations later
 			prevAlbumID := ""
@@ -320,8 +324,34 @@ func (p *phaseFolders) loadTagsFromFiles(entry *folderEntry, toImport map[string
 			}
 		}
 	}
-	entry.tracks = tracks
-	entry.tags = slices.Collect(maps.Values(uniqueTags))
+	entry.physicalCandidates = tracks
+	return nil
+}
+
+func (p *phaseFolders) loadProviderMetadata(entry *folderEntry) error {
+	if len(entry.providerFiles) == 0 {
+		return nil
+	}
+	if entry.audioMetadata == nil {
+		entry.audioMetadata = make(map[string]metadata.Metadata, len(entry.audioFiles))
+	}
+	missing := make([]string, 0, len(entry.audioFiles))
+	for name := range entry.audioFiles {
+		filePath := path.Join(entry.path, name)
+		if _, ok := entry.audioMetadata[filePath]; !ok {
+			missing = append(missing, filePath)
+		}
+	}
+	for chunk := range slice.CollectChunks(slices.Values(missing), filesBatchSize) {
+		allInfo, err := entry.job.fs.ReadTags(chunk...)
+		if err != nil {
+			log.Warn(p.ctx, "Scanner: Error extracting provider metadata from files. Skipping", "folder", entry.path, err)
+			return err
+		}
+		for filePath, info := range allInfo {
+			entry.audioMetadata[filePath] = metadata.New(filePath, info)
+		}
+	}
 	return nil
 }
 
@@ -368,15 +398,10 @@ func (p *phaseFolders) discoverVirtualTracks(entry *folderEntry, dbTracks map[st
 	}
 
 	if len(entry.virtualTracks) > 0 {
-		entry.tracks = append(entry.tracks, entry.virtualTracks...)
 		entry.removeCurrentVirtualTracksFromMissing()
 	}
 	for sourcePath := range entry.hideSourcePaths {
-		for i := range entry.tracks {
-			if entry.tracks[i].Path == sourcePath && entry.tracks[i].IsPhysical() {
-				entry.tracks[i].Missing = true
-			}
-		}
+		log.Debug(p.ctx, "Scanner: virtual provider claimed source; suppressing physical import", "folder", entry.path, "sourcePath", sourcePath)
 		if dbTrack := dbTracks[sourcePath]; dbTrack != nil {
 			entry.missingTracks = append(entry.missingTracks, dbTrack)
 		}
@@ -392,6 +417,29 @@ func (p *phaseFolders) discoverVirtualTracks(entry *folderEntry, dbTracks map[st
 		}
 	}
 	return nil
+}
+
+func (p *phaseFolders) finalizeCurrentTracks(entry *folderEntry) {
+	tracks := make(model.MediaFiles, 0, len(entry.physicalCandidates)+len(entry.virtualTracks))
+	for _, track := range entry.physicalCandidates {
+		if _, claimed := entry.hideSourcePaths[track.Path]; claimed {
+			continue
+		}
+		if track.Missing {
+			log.Debug(p.ctx, "Scanner: virtual provider output absent; restoring physical import", "folder", entry.path, "sourcePath", track.Path)
+		}
+		tracks = append(tracks, track)
+	}
+	tracks = append(tracks, entry.virtualTracks...)
+	entry.tracks = tracks
+
+	uniqueTags := make(map[string]model.Tag, len(entry.tracks))
+	for _, track := range entry.tracks {
+		for _, t := range track.Tags.FlattenAll() {
+			uniqueTags[t.ID] = t
+		}
+	}
+	entry.tags = slices.Collect(maps.Values(uniqueTags))
 }
 
 func (f *folderEntry) removeCurrentVirtualTracksFromMissing() {
@@ -476,36 +524,15 @@ func virtualTrackToModels(entry *folderEntry, provider VirtualTrackProvider, vt 
 	if vt.End <= vt.Start {
 		return model.MediaFile{}, model.MediaSegment{}, fmt.Errorf("virtual track end must be after start")
 	}
-	trackNumber := firstRawTagInt(vt.Tags, model.TagTrackNumber)
-	track := model.MediaFile{
-		ID:          id.NewHash("virtual", provider.Name(), strconv.Itoa(entry.job.lib.ID), vt.ProviderKey),
-		LibraryID:   entry.job.lib.ID,
-		FolderID:    entry.id,
-		MediaKind:   model.MediaKindVirtualSegment,
-		Path:        vt.SourcePath + "#" + provider.Name() + "/" + vt.ProviderKey,
-		Title:       firstRawTag(vt.Tags, model.TagTitle, vt.ProviderKey),
-		Album:       firstRawTag(vt.Tags, model.TagAlbum, consts.UnknownAlbum),
-		Artist:      firstRawTag(vt.Tags, model.TagTrackArtist, consts.UnknownArtist),
-		TrackNumber: trackNumber,
-		Duration:    float32((vt.End - vt.Start).Seconds()),
-		Suffix:      strings.TrimPrefix(path.Ext(vt.SourcePath), "."),
-		UpdatedAt:   time.Now(),
-		Tags:        model.Tags{},
-	}
-	track.Participants = model.Participants{}
-	artist := model.Artist{ID: id.NewHash("artist", strings.ToLower(track.Artist)), Name: track.Artist}
-	track.Participants.Add(model.RoleArtist, artist)
-	track.ArtistID = artist.ID
-	albumArtistName := firstRawTag(vt.Tags, model.TagAlbumArtist, track.Artist)
-	albumArtist := model.Artist{ID: id.NewHash("artist", strings.ToLower(albumArtistName)), Name: albumArtistName}
-	track.Participants.Add(model.RoleAlbumArtist, albumArtist)
-	track.AlbumArtist = albumArtist.Name
-	track.AlbumArtistID = albumArtist.ID
-	track.OrderTitle = strings.ToLower(track.Title)
-	track.OrderAlbumName = strings.ToLower(track.Album)
-	track.OrderArtistName = strings.ToLower(track.Artist)
-	track.OrderAlbumArtistName = strings.ToLower(track.AlbumArtist)
-	track.AlbumID = id.NewHash("album", strings.ToLower(track.AlbumArtist), strings.ToLower(track.Album))
+	virtualPath := vt.SourcePath + "#" + provider.Name() + "/" + vt.ProviderKey
+	virtualMetadata := metadataForVirtualTrack(entry, virtualPath, vt)
+	track := virtualMetadata.ToMediaFile(entry.job.lib.ID, entry.id)
+	track.ID = id.NewHash("virtual", provider.Name(), strconv.Itoa(entry.job.lib.ID), vt.ProviderKey)
+	track.MediaKind = model.MediaKindVirtualSegment
+	track.Path = virtualPath
+	track.Duration = float32((vt.End - vt.Start).Seconds())
+	track.Suffix = strings.TrimPrefix(path.Ext(vt.SourcePath), ".")
+	track.Size = 0
 	segment := model.MediaSegment{
 		MediaFileID:     track.ID,
 		LibraryID:       entry.job.lib.ID,
@@ -525,24 +552,41 @@ func virtualTrackToModels(entry *folderEntry, provider VirtualTrackProvider, vt 
 	return track, segment, nil
 }
 
-func firstRawTagInt(tags model.RawTags, tag model.TagName) int {
-	value := firstRawTag(tags, tag, "")
-	if value == "" {
-		return 0
+func metadataForVirtualTrack(entry *folderEntry, virtualPath string, vt VirtualTrack) metadata.Metadata {
+	source, ok := entry.audioMetadata[vt.SourcePath]
+	if !ok {
+		source = metadata.New(vt.SourcePath, metadata.Info{FileInfo: virtualFileInfo{name: path.Base(vt.SourcePath), modTime: time.Now()}})
 	}
-	parsed, err := strconv.Atoi(value)
-	if err != nil {
-		return 0
+	audioProps := source.AudioProperties()
+	audioProps.Duration = vt.End - vt.Start
+	tags := cloneRawTags(vt.Tags)
+	if len(tags[string(model.TagTitle)]) == 0 {
+		tags[string(model.TagTitle)] = []string{vt.ProviderKey}
 	}
-	return parsed
+	return source.WithRawTags(virtualPath, tags, audioProps)
 }
 
-func firstRawTag(tags model.RawTags, tag model.TagName, fallback string) string {
-	values := tags[string(tag)]
-	if len(values) == 0 || strings.TrimSpace(values[0]) == "" {
-		return fallback
+func cloneRawTags(tags model.RawTags) model.RawTags {
+	cloned := make(model.RawTags, len(tags))
+	for tag, values := range tags {
+		cloned[tag] = slices.Clone(values)
 	}
-	return values[0]
+	return cloned
+}
+
+type virtualFileInfo struct {
+	name    string
+	modTime time.Time
+}
+
+func (v virtualFileInfo) Name() string       { return v.name }
+func (v virtualFileInfo) Size() int64        { return 0 }
+func (v virtualFileInfo) Mode() fs.FileMode  { return 0 }
+func (v virtualFileInfo) ModTime() time.Time { return v.modTime }
+func (v virtualFileInfo) IsDir() bool        { return false }
+func (v virtualFileInfo) Sys() any           { return nil }
+func (v virtualFileInfo) BirthTime() time.Time {
+	return v.modTime
 }
 
 func isLibraryRelativeVirtualPath(p string) bool {
@@ -634,8 +678,22 @@ func (p *phaseFolders) persistChanges(entry *folderEntry) (*folderEntry, error) 
 		// Save all tracks to DB
 		segmentsByMediaID := slice.ToMap(entry.segments, func(s model.MediaSegment) (string, model.MediaSegment) { return s.MediaFileID, s })
 		for i := range entry.tracks {
+			previousAlbumID := ""
 			if entry.tracks[i].IsVirtualSegment() {
 				segment := segmentsByMediaID[entry.tracks[i].ID]
+				if existingSegments, err := tx.MediaSegment(p.ctx).FindByProvider(segment.ProviderName, segment.LibraryID, []string{segment.ProviderKey}); err != nil {
+					log.Error(p.ctx, "Scanner: Error loading existing virtual segment", "folder", entry.path, "track", entry.tracks[i], err)
+					return err
+				} else if len(existingSegments) > 0 {
+					existingTrack, err := mfRepo.Get(existingSegments[0].MediaFileID)
+					if err != nil && !errors.Is(err, model.ErrNotFound) {
+						log.Error(p.ctx, "Scanner: Error loading existing virtual mediafile", "folder", entry.path, "track", entry.tracks[i], err)
+						return err
+					}
+					if existingTrack != nil {
+						previousAlbumID = existingTrack.AlbumID
+					}
+				}
 				err = mfRepo.PutVirtualSegment(&entry.tracks[i], &segment, entry.providerDeps)
 			} else {
 				err = mfRepo.Put(&entry.tracks[i])
@@ -644,13 +702,37 @@ func (p *phaseFolders) persistChanges(entry *folderEntry) (*folderEntry, error) 
 				log.Error(p.ctx, "Scanner: Error persisting mediafile to DB", "folder", entry.path, "track", entry.tracks[i], err)
 				return err
 			}
+			if previousAlbumID != "" && previousAlbumID != entry.tracks[i].AlbumID {
+				if err := albumRepo.Touch(previousAlbumID); err != nil {
+					log.Error(p.ctx, "Scanner: Error touching previous virtual album", "folder", entry.path, "album", previousAlbumID, err)
+					return err
+				}
+			}
 		}
 
 		for providerName, providerKeys := range entry.staleProviderKeys {
+			staleSegments, err := tx.MediaSegment(p.ctx).FindByProvider(providerName, entry.job.lib.ID, providerKeys)
+			if err != nil {
+				log.Error(p.ctx, "Scanner: Error loading stale virtual tracks", "folder", entry.path, "provider", providerName, err)
+				return err
+			}
 			err = tx.MediaSegment(p.ctx).MarkMissingProviderKeys(providerName, entry.job.lib.ID, providerKeys)
 			if err != nil {
 				log.Error(p.ctx, "Scanner: Error marking stale virtual tracks", "folder", entry.path, "provider", providerName, err)
 				return err
+			}
+			if len(staleSegments) > 0 {
+				mediaFileIDs := slice.Map(staleSegments, func(s model.MediaSegment) string { return s.MediaFileID })
+				staleTracks, err := mfRepo.GetAll(model.QueryOptions{Filters: squirrel.Eq{"media_file.id": mediaFileIDs}})
+				if err != nil {
+					log.Error(p.ctx, "Scanner: Error loading stale virtual media files", "folder", entry.path, "provider", providerName, err)
+					return err
+				}
+				albumIDs := slices.Collect(maps.Keys(slice.ToMap(staleTracks, func(mf model.MediaFile) (string, struct{}) { return mf.AlbumID, struct{}{} })))
+				if err := albumRepo.Touch(albumIDs...); err != nil {
+					log.Error(p.ctx, "Scanner: Error touching stale virtual albums", "folder", entry.path, "provider", providerName, "albums", albumIDs, err)
+					return err
+				}
 			}
 		}
 

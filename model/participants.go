@@ -160,9 +160,22 @@ func (p Participants) AllArtists() []Artist {
 	slices.SortStableFunc(artists, func(a1, a2 Artist) int {
 		return cmp.Compare(a1.ID, a2.ID)
 	})
-	return slices.CompactFunc(artists, func(a1, a2 Artist) bool {
-		return a1.ID == a2.ID
-	})
+	merged := artists[:0]
+	for _, artist := range artists {
+		if len(merged) == 0 || merged[len(merged)-1].ID != artist.ID {
+			merged = append(merged, artist)
+			continue
+		}
+		mergeArtistMetadata(&merged[len(merged)-1], artist)
+	}
+	return merged
+}
+
+func mergeArtistMetadata(dst *Artist, src Artist) {
+	dst.Name = cmp.Or(dst.Name, src.Name)
+	dst.SortArtistName = cmp.Or(dst.SortArtistName, src.SortArtistName)
+	dst.OrderArtistName = cmp.Or(dst.OrderArtistName, src.OrderArtistName)
+	dst.MbzArtistID = cmp.Or(dst.MbzArtistID, src.MbzArtistID)
 }
 
 // AllIDs returns all artist IDs found in the Participants.

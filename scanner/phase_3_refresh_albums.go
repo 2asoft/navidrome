@@ -82,10 +82,15 @@ func (p *phaseRefreshAlbums) filterUnmodified(album *model.Album) (*model.Album,
 		return nil, err
 	}
 	if len(mfs) == 0 {
-		log.Debug(p.ctx, "Scanner: album has no media files. Skipping", "album_id", album.ID,
-			"name", album.Name, "songCount", album.SongCount, "updatedAt", album.UpdatedAt)
-		p.skipped.Add(1)
-		return nil, nil
+		if album.Missing {
+			log.Debug(p.ctx, "Scanner: missing album has no media files. Skipping", "album_id", album.ID,
+				"name", album.Name, "songCount", album.SongCount, "updatedAt", album.UpdatedAt)
+			p.skipped.Add(1)
+			return nil, nil
+		}
+		album.Missing = true
+		album.SongCount = 0
+		return album, nil
 	}
 
 	newAlbum := mfs.ToAlbum()

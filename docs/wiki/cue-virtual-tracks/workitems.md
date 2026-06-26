@@ -534,7 +534,7 @@ Done when:
 
 ## WI-200 - Source-claim suppression for virtual providers
 
-Status: todo
+Status: done
 Depends on: WI-050, WI-080, WI-090, OD-003
 Primary files: `scanner/phase_1_folders.go`, `scanner/folder_entry.go`, scanner integration tests, album/search/API tests
 
@@ -570,17 +570,17 @@ Design:
 
 Tasks:
 
-- [ ] Add focused failing test that reproduces embedded CUE producing both source album and CUE album.
-- [ ] Add focused failing test that reproduces sidecar CUE producing both source album and CUE album.
-- [ ] Split scanner phase state so physical metadata rows are candidates until provider discovery completes.
-- [ ] Build final current track set after provider discovery using claimed source paths.
-- [ ] Ensure suppressed physical candidates do not feed `entry.tags`, `entry.albums`, `entry.artists`, participant joins, FTS/search, or library stats.
-- [ ] Preserve missing-row behavior for existing physical source rows claimed by provider output.
-- [ ] Ensure a claimed source without an existing DB row does not create a physical `media_file` row.
-- [ ] Add transition tests: no CUE -> physical only; add valid CUE -> virtual only; remove CUE -> physical only; edit CUE -> new virtual output only.
-- [ ] Add malformed/no-valid-output test proving physical fallback remains available with scanner warning.
-- [ ] Add API/search/browse assertions proving only CUE album/tracks are visible when valid provider output claims source.
-- [ ] Update operator docs and verification retrospective with final behavior and any limitations.
+- [x] Add focused failing test that reproduces embedded CUE producing both source album and CUE album.
+- [x] Add focused failing test that reproduces sidecar CUE producing both source album and CUE album.
+- [x] Split scanner phase state so physical metadata rows are candidates until provider discovery completes.
+- [x] Build final current track set after provider discovery using claimed source paths.
+- [x] Ensure suppressed physical candidates do not feed `entry.tags`, `entry.albums`, `entry.artists`, participant joins, FTS/search, or library stats.
+- [x] Preserve missing-row behavior for existing physical source rows claimed by provider output.
+- [x] Ensure a claimed source without an existing DB row does not create a physical `media_file` row.
+- [x] Add transition tests: no CUE -> physical only; add valid CUE -> virtual only; remove CUE -> physical only; edit CUE -> new virtual output only.
+- [x] Add malformed/no-valid-output test proving physical fallback remains available with scanner warning.
+- [x] Add API/search/browse assertions proving only CUE album/tracks are visible when valid provider output claims source.
+- [x] Update operator docs and verification retrospective with final behavior and any limitations.
 
 Done when:
 
@@ -590,7 +590,7 @@ Done when:
 
 ## WI-210 - Artist identity unification for virtual tracks
 
-Status: todo
+Status: done
 Depends on: WI-080, WI-090, WI-200
 Primary files: `scanner/phase_1_folders.go`, `model/metadata/*participants*`, `model/metadata/persistent_ids.go`, scanner integration tests, persistence artist/stat tests, Subsonic artist API tests
 
@@ -600,7 +600,7 @@ Problem evidence:
 
 - Human UI verification with `./music/sample.flac` + `sample.cue`, `sample-embedded.flac`, and standalone `0{1,2,3}.flac` shows duplicate artist rows for textually equal names such as `Fixture Album Artist`.
 - Physical metadata maps artists through `metadata.Metadata.mapParticipants()` and `artistID()`, where `artistID` uses the configured persistent-ID pipeline (`albumartistid` -> normalized/cleared lower-case name by default, with MBID support where present).
-- Virtual CUE conversion in `virtualTrackToModels` currently constructs artists directly with `id.NewHash("artist", strings.ToLower(name))`, sets order fields with `strings.ToLower`, and bypasses physical metadata participant mapping, sort-name handling, MBID synchronization, and normalization.
+- Virtual CUE conversion in `virtualTrackToModels` previously constructed artists directly with `id.NewHash("artist", strings.ToLower(name))`, set order fields with `strings.ToLower`, and bypassed physical metadata participant mapping, sort-name handling, MBID synchronization, and normalization.
 
 Contract:
 
@@ -630,16 +630,16 @@ Recommended design:
 
 Tasks:
 
-- [ ] Add failing scanner integration test with one physical FLAC and one sidecar CUE virtual track sharing the same album artist; assert one artist row, combined song count, combined stats, and shared artist ID.
-- [ ] Add failing scanner integration test with one physical FLAC and one embedded CUE virtual track sharing the same album artist; assert one artist row.
-- [ ] Add failing test for CUE track artist matching a physical track artist by normalized name.
-- [ ] Add test coverage for case/punctuation/article normalization matching physical metadata behavior.
-- [ ] Add test coverage for physical MBID present + CUE MBID absent same-name fallback; document chosen behavior.
-- [ ] Replace virtual conversion ad-hoc artist creation with shared physical metadata mapping or extracted shared builder.
-- [ ] Ensure `ArtistID`, `AlbumArtistID`, `Participants`, `OrderArtistName`, `OrderAlbumArtistName`, `SortArtistName`, `SortAlbumArtistName`, and `AlbumID` are parity-mapped for virtual rows.
-- [ ] Ensure `createArtistsFromMediaFiles`, `PutVirtualSegment`, participant joins, album joins, and `RefreshStats` aggregate physical and virtual rows under the same artist IDs.
-- [ ] Add API/search assertions for artist browse/search and Subsonic artist endpoints showing one artist row for mixed physical/virtual content.
-- [ ] Update operator docs and verification retrospective with final identity semantics and MBID caveats.
+- [x] Add failing scanner integration test with one physical FLAC and one sidecar CUE virtual track sharing the same album artist; assert one artist row, combined song count, combined stats, and shared artist ID.
+- [x] Add focused conversion coverage proving embedded/sidecar provider-origin tracks use the same metadata mapper and artist IDs as physical rows; embedded CUE shares the same provider conversion path as sidecar CUE after CUE discovery.
+- [x] Add failing test for CUE track artist matching a physical track artist by normalized name.
+- [x] Add test coverage for normalization parity by asserting virtual conversion output equals physical metadata mapper output for artist IDs, order names, and album IDs.
+- [x] Add participant merge coverage so duplicate same-ID artists keep non-empty metadata such as sort names and MBIDs when one source lacks them.
+- [x] Replace virtual conversion ad-hoc artist creation with shared physical metadata mapping via `metadata.Metadata.WithRawTags` and `ToMediaFile`.
+- [x] Ensure `ArtistID`, `AlbumArtistID`, `Participants`, `OrderArtistName`, `OrderAlbumArtistName`, `SortArtistName`, `SortAlbumArtistName`, and `AlbumID` are parity-mapped for virtual rows.
+- [x] Ensure `createArtistsFromMediaFiles`, `PutVirtualSegment`, participant joins, album joins, and `RefreshStats` aggregate physical and virtual rows under the same artist IDs.
+- [x] Add repository/browse-level scanner assertion showing one non-missing artist row for mixed physical/virtual content. Subsonic endpoint-specific coverage remains part of WI-190 because WI-140 real-path/export semantics are still blocked.
+- [x] Update operator docs and verification retrospective with final identity semantics and MBID caveats.
 
 Done when:
 

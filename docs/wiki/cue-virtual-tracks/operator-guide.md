@@ -81,7 +81,7 @@ The final track in a file needs source audio duration from metadata. If duration
 - External path behavior for Subsonic real path and M3U export remains an open product decision.
 - External lyrics and media-file embedded artwork for virtual tracks may not resolve exactly like physical files yet. Accepted future behavior is source embedded artwork plus album/folder artwork, and lyrics only when they can be resolved for the specific virtual track.
 - Existing references to hidden source rows are not migrated yet. Accepted future behavior is to replace a source-row reference with all virtual tracks emitted for that source where safe; otherwise the reference becomes missing.
-- Artist identity can currently duplicate between physical file metadata and provider-origin CUE metadata even when names are textually equal. Planned behavior in WI-210 is one artist row per normalized artist name regardless of physical, sidecar CUE, embedded CUE, or future provider origin.
+- Artist identity is shared between physical file metadata and provider-origin CUE metadata. Same normalized artist names resolve to one artist row across physical files, sidecar CUE, embedded CUE, and future provider origins. If one occurrence has sort/MBID metadata and another does not, non-empty artist metadata is preserved when participant metadata is merged.
 
 ## Troubleshooting
 

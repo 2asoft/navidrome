@@ -389,6 +389,12 @@ Acceptance:
 
 ## WI-210 artist identity unification verification
 
+Implemented evidence:
+
+- `scanner/phase_1_virtual_provider_test.go`: virtual provider conversion produces the same artist IDs, participant IDs, order names, and album IDs as physical metadata mapping for equal names.
+- `scanner/scanner_test.go`: mixed physical FLAC plus sidecar CUE virtual tracks produce one non-missing artist row and aggregated song count.
+- `model/participants_test.go`: duplicate same-ID participants preserve non-empty artist metadata when one source lacks it.
+
 Tests/evidence required:
 
 - Physical files and sidecar CUE virtual tracks with identical album artist names share one `artist.id` and one visible artist row.

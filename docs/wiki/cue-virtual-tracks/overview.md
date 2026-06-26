@@ -2,7 +2,7 @@
 
 - Proposal Name: cue-virtual-tracks
 - Start Date: 2026-06-18
-- Status: Current implementation has known virtual-artist identity gap; WI-210 planned before feature-ready claim
+- Status: Current implementation includes source-claim suppression and virtual/physical artist identity unification; remaining work tracked in active workitems
 - Owners: agent-maintained plan; implementation owner TBD
 - Reviewers: Navidrome maintainers, scanner/storage maintainers, streaming/transcoding maintainers, plugin-system maintainers
 - Related Work: [evidence](evidence.md), [architecture](architecture.md), [API plan](api-plan.md), [workitems](workitems.md), [open decisions](open-decisions.md), [verification](verification.md), [operator guide](operator-guide.md)

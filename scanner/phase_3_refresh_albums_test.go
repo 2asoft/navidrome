@@ -92,13 +92,15 @@ var _ = Describe("phaseRefreshAlbums", func() {
 			Expect(result).ToNot(BeNil())
 			Expect(result.ID).To(Equal("album1"))
 		})
-		It("skips albums with no media files", func() {
-			album := &model.Album{ID: "album1", Name: "Album 1"}
+		It("marks albums with no media files missing", func() {
+			album := &model.Album{ID: "album1", Name: "Album 1", SongCount: 1}
 			mfRepo.SetData(model.MediaFiles{})
 
 			result, err := phase.filterUnmodified(album)
 			Expect(err).ToNot(HaveOccurred())
-			Expect(result).To(BeNil())
+			Expect(result).ToNot(BeNil())
+			Expect(result.Missing).To(BeTrue())
+			Expect(result.SongCount).To(BeZero())
 		})
 	})
 

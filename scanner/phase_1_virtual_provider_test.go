@@ -132,6 +132,43 @@ var _ = Describe("virtual track provider discovery", func() {
 		Expect((<-warnings).Warning).To(Equal("provider warning"))
 	})
 
+	It("maps virtual artists with the same identity rules as physical metadata", func() {
+		folderID := model.FolderID(model.Library{ID: 1, Path: "/music"}, "Album")
+		fileInfo := &rawTagFileInfo{fakeFileInfo: fakeFileInfo{name: "source.flac"}}
+		physical := metadata.New("Album/physical.flac", metadata.Info{FileInfo: fileInfo, Tags: model.RawTags{
+			string(model.TagTitle):       {"Physical One"},
+			string(model.TagAlbum):       {"Shared Album"},
+			string(model.TagTrackArtist): {"Fixture Artist"},
+			string(model.TagAlbumArtist): {"Fixture Album Artist"},
+		}}).ToMediaFile(1, folderID)
+		entry := newFolderEntry(&scanJob{lib: model.Library{ID: 1, Path: "/music", Name: "Music"}}, folderID, "Album", time.Time{}, "")
+		entry.audioMetadata = map[string]metadata.Metadata{
+			"Album/source.flac": metadata.New("Album/source.flac", metadata.Info{FileInfo: fileInfo}),
+		}
+
+		virtual, _, err := virtualTrackToModels(entry, fakeVirtualProvider{name: "fake", version: "v1"}, VirtualTrack{
+			ProviderKey: "virtual-one",
+			SourcePath:  "Album/source.flac",
+			Tags: model.RawTags{
+				string(model.TagTitle):       {"Virtual One"},
+				string(model.TagAlbum):       {"Shared Album"},
+				string(model.TagTrackArtist): {"Fixture Artist"},
+				string(model.TagAlbumArtist): {"Fixture Album Artist"},
+			},
+			Start: 0,
+			End:   30 * time.Second,
+		})
+
+		Expect(err).ToNot(HaveOccurred())
+		Expect(virtual.ArtistID).To(Equal(physical.ArtistID))
+		Expect(virtual.AlbumArtistID).To(Equal(physical.AlbumArtistID))
+		Expect(virtual.Participants.First(model.RoleArtist).ID).To(Equal(physical.Participants.First(model.RoleArtist).ID))
+		Expect(virtual.Participants.First(model.RoleAlbumArtist).ID).To(Equal(physical.Participants.First(model.RoleAlbumArtist).ID))
+		Expect(virtual.OrderArtistName).To(Equal(physical.OrderArtistName))
+		Expect(virtual.OrderAlbumArtistName).To(Equal(physical.OrderAlbumArtistName))
+		Expect(virtual.AlbumID).To(Equal(physical.AlbumID))
+	})
+
 	It("does not mark current virtual tracks missing when they are absent from the physical filesystem", func() {
 		ctx := context.Background()
 		phase := &phaseFolders{ctx: ctx, ds: &tests.MockDataStore{MockedMediaSegmentDependency: fakeSegmentDependencyRepo{}}, state: &scanState{}, providers: []VirtualTrackProvider{&fakeVirtualProvider{

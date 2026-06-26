@@ -163,6 +163,17 @@ var _ = Describe("Participants", func() {
 					Artist{ID: "5", Name: "Producer", SortArtistName: "SortProducerName"},
 				))
 			})
+
+			It("merges metadata from duplicate artists with the same ID", func() {
+				participants := Participants{
+					RoleArtist:      []Participant{{Artist: Artist{ID: "1", Name: "Artist1"}}},
+					RoleAlbumArtist: []Participant{{Artist: Artist{ID: "1", Name: "Artist1", SortArtistName: "SortArtist1", MbzArtistID: "mbid-1"}}},
+				}
+
+				artists := participants.AllArtists()
+
+				Expect(artists).To(Equal([]Artist{{ID: "1", Name: "Artist1", SortArtistName: "SortArtist1", MbzArtistID: "mbid-1"}}))
+			})
 		})
 
 		Describe("AllIDs", func() {
